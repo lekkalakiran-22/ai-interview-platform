@@ -1,5 +1,5 @@
 const Interview = require("../models/Interview");
-const User = require("../models/User");
+const User = require("../models/user");
 
 exports.getDashboard = async (req, res) => {
   try {
