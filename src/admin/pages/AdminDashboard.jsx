@@ -8,7 +8,7 @@ import {
   FaFileAlt,
 } from "react-icons/fa";
 import DashboardChart from "../components/DashboardChart";
-import RecentActivity from "../components/RecentActivity";
+import RecentActivity from "../components/recentActivity";
 import QuickActions from "../components/QuickActions";
 function AdminDashboard() {
   const [data, setData] = useState({
