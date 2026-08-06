@@ -2,7 +2,7 @@ const fs = require("fs");
 const pdf = require("pdf-parse");
 const mammoth = require("mammoth");
 const Groq = require("groq-sdk");
-const Resume = require("../models/Resume");
+const Resume = require("../models/resume");
 
 const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
