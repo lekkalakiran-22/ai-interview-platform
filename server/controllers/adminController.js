@@ -1,9 +1,9 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-const User = require("../models/User");
+const User = require("../models/user");
 const Interview = require("../models/Interview");
-const Resume = require("../models/Resume");
+const Resume = require("../models/resume");
 
 
 exports.adminLogin = async (req, res) => {
