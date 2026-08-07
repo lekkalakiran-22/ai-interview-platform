@@ -30,8 +30,8 @@ localStorage.setItem("user", JSON.stringify(data.user));
       toast.success("Login Successful");
 
       setTimeout(() => {
-        window.location.href = "/dashboard";
-      }, 1500);
+  navigate("/dashboard");
+}, 1500);
     } catch (error) {
       toast.error(error.response?.data?.message || "Login Failed");
     }
