@@ -10,6 +10,7 @@ import {
 
 function Navbar() {
   const navigate = useNavigate();
+  const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
   const location = useLocation();
 
   const [user, setUser] = useState(null);
@@ -107,7 +108,7 @@ function Navbar() {
             {user?.profileImage ? (
              <img
   className="navbar-profile-image"
-  src={`http://localhost:5000/uploads/profile/${user.profileImage}`}
+  src={`${BASE_URL}/uploads/profile/${user.profileImage}`}
   alt="Profile"
 />
             ) : (
