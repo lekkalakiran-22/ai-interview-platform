@@ -862,7 +862,7 @@ margin-bottom:10px;
 
 .stat-card p{
 font-size:18px;
-} */
+} 
 
 .profile-loading{
 display:flex;
@@ -1035,8 +1035,6 @@ box-shadow:0 10px 30px rgba(0,0,0,.1);
 }
 
 .recent-header{
-/* background:#2563eb;
-color:white; */
 display:flex;
 justify-content:space-between;
 align-items:center;
@@ -1359,17 +1357,6 @@ font-size:50px;
     gap:20px;
   padding-top: 40px;
 }
-
-/* .badge{
-    background:linear-gradient(135deg,#fbbf24,#f59e0b);
-    border-radius:18px;
-    padding:25px;
-    text-align:center;
-    color:white;
-    transition:.35s;
-    cursor:pointer;
-} */
-
 .badge:hover{
     transform:translateY(-10px) ;
 }
@@ -1595,7 +1582,8 @@ margin-bottom:10px;
 .dashboard-btn:hover{
   background:#d8a91d;
   transform:translateY(-2px);
-}.certificate-btn{
+}
+.certificate-btn{
 display:block;
 width:100%;
 margin-top:15px;
