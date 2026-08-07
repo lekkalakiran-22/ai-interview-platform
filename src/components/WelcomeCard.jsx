@@ -7,7 +7,7 @@ import {
 
 function WelcomeCard({ user }) {
   const navigate = useNavigate();
-
+  const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
   const hour = new Date().getHours();
 
   let greeting = "Good Evening";
@@ -63,9 +63,9 @@ function WelcomeCard({ user }) {
         {user?.profileImage ? (
 
           <img
-            src={`http://localhost:5000/uploads/profile/${user.profileImage}`}
-            alt=""
-          />
+  src={`${BASE_URL}/uploads/profile/${user.profileImage}`}
+  alt="Profile"
+/>
 
         ) : (
 
