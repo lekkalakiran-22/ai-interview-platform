@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const AdminAPI = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: "https://ai-interview-platform-backend-q91i.onrender.com/api",
 });
 
 AdminAPI.interceptors.request.use((config) => {

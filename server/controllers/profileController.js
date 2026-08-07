@@ -24,6 +24,13 @@ exports.updateProfile = async (req, res) => {
 
 exports.uploadProfileImage = async (req, res) => {
   try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "No image uploaded",
+      });
+    }
+
     const user = await User.findById(req.user._id);
 
     user.profileImage = req.file.filename;
@@ -35,6 +42,8 @@ exports.uploadProfileImage = async (req, res) => {
       image: user.profileImage,
     });
   } catch (err) {
+    console.log(err);
+
     res.status(500).json({
       success: false,
       message: err.message,
