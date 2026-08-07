@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
-
+const path = require("path");
 dotenv.config();
 const adminRoutes =require("./routes/adminRoutes");
 const connectDB = require("./config/db");
@@ -28,8 +28,8 @@ app.use("/api/history", historyRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/profile", profileRoutes);
 app.use(
-"/uploads",
-express.static("uploads")
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"))
 );
 app.use(
 "/api/resume",

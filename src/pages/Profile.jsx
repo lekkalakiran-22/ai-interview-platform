@@ -7,7 +7,7 @@ function Profile() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [image, setImage] = useState(null);
-const BASE_URL = "http://localhost:5000";
+const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
   const navigate = useNavigate();
 
   useEffect(() => {
