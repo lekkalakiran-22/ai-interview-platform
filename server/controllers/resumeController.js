@@ -126,7 +126,7 @@ ${resumeText}
     const completion =
       await groq.chat.completions.create({
         model:
-          "llama-3.3-70b-versatile",
+           process.env.GROQ_MODEL,
 
         messages: [
           {

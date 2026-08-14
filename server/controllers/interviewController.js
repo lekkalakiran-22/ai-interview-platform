@@ -35,7 +35,7 @@ Return ONLY valid JSON.
 
     const completion =
       await groq.chat.completions.create({
-        model: "llama-3.3-70b-versatile",
+        model: process.env.GROQ_MODEL,
         messages: [
           {
             role: "user",
