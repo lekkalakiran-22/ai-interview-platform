@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { SERVER_URL } from "../api/axios";
 import {
   FaArrowRight,
   FaRocket,
@@ -7,7 +8,6 @@ import {
 
 function WelcomeCard({ user }) {
   const navigate = useNavigate();
-  const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
   const hour = new Date().getHours();
 
   let greeting = "Good Evening";
@@ -63,7 +63,7 @@ function WelcomeCard({ user }) {
         {user?.profileImage ? (
 
           <img
-  src={`${BASE_URL}/uploads/profile/${user.profileImage}`}
+  src={`${SERVER_URL}/uploads/profile/${user.profileImage}`}
   alt="Profile"
 />
 

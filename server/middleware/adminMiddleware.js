@@ -1,59 +1,56 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/user");
 
-const protect = async (req, res, next) => {
+const adminOnly = async (req, res, next) => {
   try {
-    console.log("Authorization:", req.headers.authorization);
+    // If req.user is already attached by authMiddleware
+    if (req.user) {
+      if (!req.user.isAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: "Access denied. Admin privileges required.",
+        });
+      }
+      return next();
+    }
 
-    let token;
-
+    // Fallback: check authorization header if protect was not chained
     if (
       req.headers.authorization &&
       req.headers.authorization.startsWith("Bearer")
     ) {
-      token = req.headers.authorization.split(" ")[1];
+      const token = req.headers.authorization.split(" ")[1];
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const user = await User.findById(decoded.id).select("-password");
 
-      console.log("Token:", token);
-
-      const decoded = jwt.verify(
-        token,
-        process.env.JWT_SECRET
-      );
-
-      console.log("Decoded:", decoded);
-
-      req.user = await User.findById(decoded.id).select("-password");
-
-      console.log("User:", req.user);
-
-      if (!req.user) {
+      if (!user) {
         return res.status(401).json({
           success: false,
           message: "User not found",
         });
       }
 
-      next();
+      if (!user.isAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: "Access denied. Admin privileges required.",
+        });
+      }
 
-    } else {
-
-      return res.status(401).json({
-        success: false,
-        message: "No token provided",
-      });
-
+      req.user = user;
+      return next();
     }
-
-  } catch (err) {
-
-    console.log("Protect Error:", err);
 
     return res.status(401).json({
       success: false,
-      message: "Invalid token",
+      message: "Authentication required",
     });
-
+  } catch (err) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
   }
 };
 
-module.exports = protect;
+module.exports = adminOnly;

@@ -1,33 +1,45 @@
 import { useEffect, useState } from "react";
-import API from "../api/axios";
+import API, { SERVER_URL } from "../api/axios";
 import { useNavigate } from "react-router-dom";
+import Navbar from "../components/Navbar";
+import toast, { Toaster } from "react-hot-toast";
 
 function Profile() {
   const [profile, setProfile] = useState(null);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [image, setImage] = useState(null);
-const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
+  const [uploading, setUploading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    loadProfile();
+    let ignore = false;
+
+    API.get("/dashboard")
+      .then((res) => {
+        if (!ignore && res.data) {
+          setProfile(res.data);
+          setName(res.data.user?.name || "");
+        }
+      })
+      .catch((err) => {
+        console.error("Profile Load Error:", err.message);
+      });
+
+    return () => {
+      ignore = true;
+    };
   }, []);
 
-  const loadProfile = async () => {
-    try {
-      const res = await API.get("/dashboard");
-      setProfile(res.data);
-      setName(res.data.user.name);
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
   const saveProfile = async () => {
+    if (!name.trim()) {
+      toast.error("Name cannot be empty");
+      return;
+    }
+
     try {
       const res = await API.put("/profile", {
-        name,
+        name: name.trim(),
       });
 
       setProfile({
@@ -36,44 +48,48 @@ const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
       });
 
       setEditing(false);
-
       localStorage.setItem("user", JSON.stringify(res.data.user));
+      toast.success("Profile updated successfully!");
     } catch (err) {
-      console.log(err);
-      alert("Failed to update profile.");
+      console.error(err);
+      toast.error("Failed to update profile.");
     }
   };
+
   const uploadImage = async () => {
-  if (!image) {
-    alert("Please select an image.");
-    return;
-  }
+    if (!image) {
+      toast.error("Please select an image first.");
+      return;
+    }
 
-  try {
-    const formData = new FormData();
-    formData.append("image", image);
+    try {
+      setUploading(true);
+      const formData = new FormData();
+      formData.append("image", image);
 
-    const res = await API.post("/profile/upload", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
+      const res = await API.post("/profile/upload", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
 
-    setProfile({
-      ...profile,
-      user: {
-        ...profile.user,
-        profileImage: res.data.image,
-      },
-    });
+      setProfile({
+        ...profile,
+        user: {
+          ...profile.user,
+          profileImage: res.data.image,
+        },
+      });
 
-    setImage(null);
-    alert("Profile picture updated successfully!");
-  } catch (err) {
-    console.log(err);
-    alert("Image upload failed.");
-  }
-};
+      setImage(null);
+      toast.success("Profile picture updated!");
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Image upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -81,35 +97,49 @@ const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
     navigate("/");
   };
 
-  if (!profile) return <h2>Loading...</h2>;
+  if (!profile) {
+    return (
+      <>
+        <Navbar />
+        <div style={{ textAlign: "center", padding: "100px 20px", color: "#94a3b8" }}>
+          <div style={{ display: "inline-block", width: "36px", height: "36px", border: "3px solid #334155", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 1s linear infinite", marginBottom: "16px" }}></div>
+          <p>Loading profile...</p>
+        </div>
+      </>
+    );
+  }
 
   const { user, analytics } = profile;
 
   return (
-    <div className="profile-page">
-      <div className="profile-card">
-       <div className="avatar">
-  {user.profileImage ? (
-    <img
-      src={`${BASE_URL}/uploads/profile/${user.profileImage}`}
-      alt="Profile"
-    />
-  ) : (
-    user.name.charAt(0).toUpperCase()
-  )}
-</div>
-<input
-  type="file"
-  accept="image/*"
-  onChange={(e) => setImage(e.target.files[0])}
-/>
+    <>
+      <Navbar />
+      <Toaster position="top-right" />
+      <div className="profile-page">
+        <div className="profile-card">
+          <div className="avatar">
+            {user.profileImage ? (
+              <img
+                src={`${SERVER_URL}/uploads/profile/${user.profileImage}`}
+                alt="Profile"
+              />
+            ) : (
+              user.name.charAt(0).toUpperCase()
+            )}
+          </div>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => setImage(e.target.files[0])}
+          />
 
-<button
-  className="upload-btn"
-  onClick={uploadImage}
->
-  Upload Photo
-</button>
+          <button
+            className="upload-btn"
+            onClick={uploadImage}
+            disabled={uploading}
+          >
+            {uploading ? "Uploading..." : "Upload Photo"}
+          </button>
         {editing ? (
           <input
             className="profile-input"
@@ -188,6 +218,7 @@ const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
         </button>
       </div>
     </div>
+    </>
   );
 }
 

@@ -7,111 +7,96 @@ import {
   FaUserTie,
   FaFileAlt,
 } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import DashboardChart from "../components/DashboardChart";
 import RecentActivity from "../components/recentActivity";
 import QuickActions from "../components/QuickActions";
+
+const chartData = [
+  { month: "Jan", users: 15, interviews: 8 },
+  { month: "Feb", users: 28, interviews: 18 },
+  { month: "Mar", users: 40, interviews: 30 },
+  { month: "Apr", users: 52, interviews: 42 },
+  { month: "May", users: 70, interviews: 60 },
+  { month: "Jun", users: 90, interviews: 78 },
+];
+
 function AdminDashboard() {
+  const navigate = useNavigate();
   const [data, setData] = useState({
     totalUsers: 0,
     blockedUsers: 0,
     totalInterviews: 0,
     totalResumes: 0,
   });
+  const admin = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("admin") || "{}");
+    } catch {
+      return {};
+    }
+  })();
 
   useEffect(() => {
-    fetchDashboard();
+    let ignore = false;
+
+    AdminAPI.get("/admin/dashboard")
+      .then((res) => {
+        if (!ignore && res.data) {
+          setData(res.data);
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          console.error("Admin Dashboard Fetch Error:", err.message);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
   }, []);
-const chartData = [
-  {
-    month: "Jan",
-    users: 15,
-    interviews: 8,
-  },
-  {
-    month: "Feb",
-    users: 28,
-    interviews: 18,
-  },
-  {
-    month: "Mar",
-    users: 40,
-    interviews: 30,
-  },
-  {
-    month: "Apr",
-    users: 52,
-    interviews: 42,
-  },
-  {
-    month: "May",
-    users: 70,
-    interviews: 60,
-  },
-  {
-    month: "Jun",
-    users: 90,
-    interviews: 78,
-  },
-];
-  const fetchDashboard = async () => {
-    try {
-      const token = localStorage.getItem("adminToken");
-
-const res = await AdminAPI.get("/admin/dashboard", {
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-});
-
-      setData(res.data);
-    } catch (err) {
-      console.log(err);
-    }
-  };
 
   return (
     <AdminLayout>
-
       <div className="admin-hero">
+        <div className="hero-left">
+          <span className="hero-badge">
+            🚀 AI Interview Platform
+          </span>
 
-  <div className="hero-left">
+          <h1>
+            Welcome Back, {admin.name || "Admin"} 👋
+          </h1>
 
-    <span className="hero-badge">
-      🚀 AI Interview Platform
-    </span>
+          <p>
+            Manage users, interviews, resume reports and
+            platform analytics from one powerful dashboard.
+          </p>
 
-    <h1>
-      Good Evening, Admin 👋
-    </h1>
+          <div className="hero-buttons">
+            <button
+              className="hero-btn primary"
+              onClick={() => navigate("/admin/users")}
+            >
+              View Users
+            </button>
 
-    <p>
-      Manage users, interviews, resume reports and
-      platform analytics from one powerful dashboard.
-    </p>
+            <button
+              className="hero-btn secondary"
+              onClick={() => navigate("/admin/analytics")}
+            >
+              Analytics
+            </button>
+          </div>
+        </div>
 
-    <div className="hero-buttons">
-
-      <button className="hero-btn primary">
-        View Users
-      </button>
-
-      <button className="hero-btn secondary">
-        Analytics
-      </button>
-
-    </div>
-
-  </div>
-
-  <div className="hero-right">
-
-    <div className="admin-avatar">
-      👨‍💼
-    </div>
-
-  </div>
-
-</div>
+        <div className="hero-right">
+          <div className="admin-avatar">
+            👨‍💼
+          </div>
+        </div>
+      </div>
 
       <div className="stats-grid">
 

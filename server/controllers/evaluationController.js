@@ -1,89 +1,66 @@
-const Groq = require("groq-sdk");
 const Interview = require("../models/Interview");
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const { evaluateInterviewAnswers } = require("../services/aiService");
 
 exports.evaluateInterview = async (req, res) => {
   try {
-    const { role, difficulty, answers } = req.body;
-  console.log("Request Body:", req.body);
-console.log("User:", req.user);
-    const prompt = `
-You are a senior technical interviewer.
+    const { role, difficulty = "Medium", answers = [] } = req.body;
 
-Evaluate the following interview answers for a ${role} developer.
+    if (!role) {
+      return res.status(400).json({
+        success: false,
+        message: "Role is required for evaluation",
+      });
+    }
 
-Candidate Answers:
-${JSON.stringify(answers)}
+    if (!Array.isArray(answers) || answers.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No answers provided for evaluation",
+      });
+    }
 
-Return ONLY valid JSON.
+    const result = await evaluateInterviewAnswers(role, difficulty, answers);
 
-Do not use markdown.
-Do not use triple backticks.
-
-Format:
-
-{
-  "overallScore":85,
-  "technicalScore":90,
-  "communicationScore":80,
-  "strengths":["React","Problem Solving"],
-  "weaknesses":["MongoDB"],
-  "feedback":"Detailed feedback."
-}
-`;
-
-    const completion = await groq.chat.completions.create({
-      model:  process.env.GROQ_MODEL,
-      messages: [
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
-      temperature: 0.4,
-    });
-
-    const content = completion.choices[0].message.content;
-
-    console.log("Groq Response:");
-    console.log(content);
-
-    const cleaned = content
-      .replace(/```json/g, "")
-      .replace(/```/g, "")
-      .trim();
-
-    const result = JSON.parse(cleaned);
-    console.log("AI Result:", result);
+    let interviewId = null;
 
     if (req.user) {
+      const formattedQuestions = answers.map((item) => ({
+        question: item.question || "",
+        answer: item.answer || "",
+        feedback: "",
+        score: result.overallScore,
+      }));
+
       const interview = new Interview({
         user: req.user._id,
         role,
         difficulty,
-        answers,
+        questions: formattedQuestions,
         overallScore: result.overallScore,
         technicalScore: result.technicalScore,
         communicationScore: result.communicationScore,
         strengths: result.strengths,
+        weaknesses: result.weaknesses,
         improvements: result.weaknesses,
         feedback: result.feedback,
+        aiFeedback: result.feedback,
+        completed: true,
       });
 
-      await interview.save();
+      const saved = await interview.save();
+      interviewId = saved._id;
     }
 
-    res.status(200).json(result);
-
+    res.status(200).json({
+      ...result,
+      interviewId,
+    });
   } catch (err) {
-    console.error("Evaluation Error:", err);
+    console.error("Evaluation Error:", err.message);
 
     res.status(500).json({
       success: false,
-      message: err.message,
+      message: err.message || "Failed to evaluate interview answers",
     });
   }
 };

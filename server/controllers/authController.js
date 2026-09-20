@@ -40,6 +40,8 @@ exports.register = async (req, res) => {
         _id: user._id,
         name: user.name,
         email: user.email,
+        profileImage: user.profileImage || "",
+        isAdmin: user.isAdmin || false,
       },
     });
   } catch (error) {
@@ -57,17 +59,33 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required",
+      });
+    }
+
     const user = await User.findOne({ email });
-  if (user.isAdmin) {
-  return res.status(403).json({
-    success: false,
-    message: "Please login through the Admin Portal",
-  });
-}
+
     if (!user) {
       return res.status(400).json({
         success: false,
         message: "Invalid Email or Password",
+      });
+    }
+
+    if (user.isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "Please login through the Admin Portal",
+      });
+    }
+
+    if (user.isBlocked) {
+      return res.status(403).json({
+        success: false,
+        message: "Account is suspended. Please contact support.",
       });
     }
 
@@ -99,10 +117,12 @@ exports.login = async (req, res) => {
         _id: user._id,
         name: user.name,
         email: user.email,
+        profileImage: user.profileImage || "",
+        isAdmin: user.isAdmin || false,
       },
     });
   } catch (error) {
-    console.error(error);
+    console.error("Login Error:", error);
 
     res.status(500).json({
       success: false,

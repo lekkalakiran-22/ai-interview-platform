@@ -23,6 +23,16 @@ const interviewSchema = new mongoose.Schema(
       default: 0,
     },
 
+    technicalScore: {
+      type: Number,
+      default: 0,
+    },
+
+    communicationScore: {
+      type: Number,
+      default: 0,
+    },
+
     questions: [
       {
         question: String,
@@ -44,11 +54,22 @@ const interviewSchema = new mongoose.Schema(
       },
     ],
 
+    improvements: [
+      {
+        type: String,
+      },
+    ],
+
     suggestions: [
       {
         type: String,
       },
     ],
+
+    feedback: {
+      type: String,
+      default: "",
+    },
 
     aiFeedback: {
       type: String,
@@ -70,7 +91,7 @@ const interviewSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model(
+module.exports = mongoose.models.Interview || mongoose.model(
   "Interview",
   interviewSchema
 );

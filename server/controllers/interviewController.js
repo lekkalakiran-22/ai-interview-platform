@@ -1,64 +1,32 @@
 const Interview = require("../models/Interview");
-const Groq = require("groq-sdk");
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const { generateQuestions } = require("../services/aiService");
 
 exports.startInterview = async (req, res) => {
   try {
-    const { role, difficulty, questions = 10 } = req.body;
+    const { role, difficulty = "Medium", questions = 5 } = req.body;
 
-    if (!role) {
+    if (!role || typeof role !== "string" || !role.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Role is required",
+        message: "Interview role is required",
       });
     }
 
-    const prompt = `
-Generate ${questions} interview questions.
+    const questionCount = Math.max(3, Math.min(30, parseInt(questions, 10) || 5));
+    const generatedQuestions = await generateQuestions(role.trim(), difficulty, questionCount);
 
-Role: ${role}
-Difficulty: ${difficulty}
-
-Return ONLY valid JSON.
-
-{
-  "questions":[
-    {
-      "question":"Question text"
-    }
-  ]
-}
-`;
-
-    const completion =
-      await groq.chat.completions.create({
-        model: process.env.GROQ_MODEL,
-        messages: [
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      });
-
-    const response =
-      completion.choices[0].message.content
-        .replace(/```json/g, "")
-        .replace(/```/g, "")
-        .trim();
-
-    const parsed = JSON.parse(response);
-
-    const generatedQuestions = parsed.questions || [];
+    const interviewQuestions = generatedQuestions.map((item) => ({
+      question: item.question,
+      answer: "",
+      score: 0,
+      feedback: "",
+    }));
 
     const interview = await Interview.create({
       user: req.user._id,
-      role,
+      role: role.trim(),
       difficulty,
-      questions: generatedQuestions,
+      questions: interviewQuestions,
       overallScore: 0,
       completed: false,
     });
@@ -68,14 +36,12 @@ Return ONLY valid JSON.
       interviewId: interview._id,
       questions: generatedQuestions,
     });
-
   } catch (err) {
-    console.error("Interview Start Error:");
-    console.error(err);
+    console.error("Interview Start Error:", err.message);
 
     res.status(500).json({
       success: false,
-      message: err.message,
+      message: err.message || "Failed to generate interview questions",
     });
   }
 };
@@ -129,6 +95,8 @@ exports.saveInterview = async (req, res) => {
       interviewId,
       answers,
       overallScore,
+      technicalScore,
+      communicationScore,
       strengths,
       weaknesses,
       feedback,
@@ -143,14 +111,20 @@ exports.saveInterview = async (req, res) => {
       });
     }
 
-    interview.questions = interview.questions.map((q, index) => ({
-      ...q,
-      answer: answers[index]?.answer || "",
-    }));
+    if (Array.isArray(answers) && interview.questions) {
+      interview.questions = interview.questions.map((q, index) => ({
+        ...q,
+        answer: answers[index]?.answer || q.answer || "",
+      }));
+    }
 
-    interview.overallScore = overallScore;
-    interview.strengths = strengths || [];
-    interview.weaknesses = weaknesses || [];
+    interview.overallScore = Number(overallScore) || 0;
+    interview.technicalScore = Number(technicalScore) || interview.overallScore;
+    interview.communicationScore = Number(communicationScore) || interview.overallScore;
+    interview.strengths = Array.isArray(strengths) ? strengths : [];
+    interview.weaknesses = Array.isArray(weaknesses) ? weaknesses : [];
+    interview.improvements = interview.weaknesses;
+    interview.feedback = feedback || "";
     interview.aiFeedback = feedback || "";
     interview.completed = true;
 

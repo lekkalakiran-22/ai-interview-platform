@@ -12,33 +12,49 @@ import {
 
 function Analytics() {
   const [data, setData] = useState({
-    users: 0,
+    totalUsers: 0,
     blockedUsers: 0,
     totalInterviews: 0,
     totalResumes: 0,
     averageInterviewScore: 0,
     averageATSScore: 0,
   });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchAnalytics();
-  }, []);
+    let ignore = false;
 
-  const fetchAnalytics = async () => {
-    try {
-      const res = await AdminAPI.get("/admin/analytics");
-      setData(res.data);
-    } catch (err) {
-      console.log(err);
-    }
-  };
+    AdminAPI.get("/admin/analytics")
+      .then((res) => {
+        if (!ignore && res.data) {
+          setData(res.data);
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          console.error("Fetch Analytics Error:", err.message);
+        }
+      })
+      .finally(() => {
+        if (!ignore) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   return (
     <AdminLayout>
-
-      <h1 className="dashboard-title">
-        Analytics
-      </h1>
+      <h1 className="dashboard-title">Platform Analytics</h1>
+      {loading ? (
+        <div style={{ textAlign: "center", padding: "60px 20px", color: "#94a3b8" }}>
+          <div style={{ display: "inline-block", width: "36px", height: "36px", border: "3px solid #334155", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 1s linear infinite", marginBottom: "16px" }}></div>
+          <p>Loading analytics...</p>
+        </div>
+      ) : (
 
       <div className="stats-grid">
 
@@ -103,7 +119,7 @@ function Analytics() {
         </div>
 
       </div>
-
+      )}
     </AdminLayout>
   );
 }

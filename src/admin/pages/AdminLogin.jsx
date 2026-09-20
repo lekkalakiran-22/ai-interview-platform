@@ -1,61 +1,50 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import AdminAPI from "../../api/adminAxios";
+import toast, { Toaster } from "react-hot-toast";
 import "../../App.css";
-import { Link } from "react-router-dom";
 
 function AdminLogin() {
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  try {
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    const res = await AdminAPI.post("/admin/login", {
-      email,
-      password,
-    });
+      const res = await AdminAPI.post("/admin/login", {
+        email: email.trim(),
+        password,
+      });
 
-    console.log("Login Response:", res.data);
+      if (res.data.success) {
+        localStorage.setItem("adminToken", res.data.token);
+        localStorage.setItem("admin", JSON.stringify(res.data.admin));
 
-    if (res.data.success) {
-      localStorage.setItem("adminToken", res.data.token);
-      alert("Saved Token: " + localStorage.getItem("adminToken"));
-
-      localStorage.setItem(
-        "admin",
-        JSON.stringify(res.data.admin)
+        toast.success("Admin access granted! Redirecting...");
+        setTimeout(() => {
+          navigate("/admin/dashboard");
+        }, 800);
+      }
+    } catch (err) {
+      console.error("Admin Login Error:", err.message);
+      toast.error(
+        err.response?.data?.message || "Admin Login Failed. Check credentials."
       );
-
-      console.log(
-        "Saved Token:",
-        localStorage.getItem("adminToken")
-      );
-
-      navigate("/admin/dashboard");
+    } finally {
+      setLoading(false);
     }
+  };
 
-  } catch (err) {
-    console.log(err);
-
-    alert(
-      err.response?.data?.message ||
-      "Admin Login Failed"
-    );
-
-  } finally {
-    setLoading(false);
-  }
-};
-return (
-    <div className="admin-login-page">
+  return (
+    <>
+      <Toaster position="top-right" />
+      <div className="admin-login-page">
 
       <div className="admin-login-card">
 
@@ -103,6 +92,7 @@ return (
       </div>
 
     </div>
+    </>
   );
 }
 export default AdminLogin;

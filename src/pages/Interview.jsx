@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/axios";
-import { useInterview } from "../context/InterviewContext";
+import { useInterview } from "../context/useInterview";
+import Navbar from "../components/Navbar";
+import toast, { Toaster } from "react-hot-toast";
 
 function Interview() {
-  const [questionCount, setQuestionCount] = useState(10);
+  const [questionCount, setQuestionCount] = useState(5);
+  const [loading, setLoading] = useState(false);
 
   const {
     role,
@@ -17,85 +20,95 @@ function Interview() {
   const navigate = useNavigate();
 
   const startInterview = async () => {
-  if (!role) {
-    alert("Please select an interview role.");
-    return;
-  }
-
-  try {
-    console.log("Role:", role);
-    console.log("Difficulty:", difficulty);
-
-    const res = await API.post("/interview/start", {
-      role,
-      difficulty,
-      questions: questionCount,
-    });
-
-    console.log("Response:", res.data);
-console.log("Questions:", res.data.questions);
-
-    if (res.data.success) {
-      setQuestions(res.data.questions);
-      navigate("/interview-session");
-    } else {
-      alert("Failed to generate interview questions.");
+    if (!role || !role.trim()) {
+      toast.error("Please select or enter an interview role.");
+      return;
     }
-  } catch (err) {
-    console.error(err);
-    alert("Something went wrong while starting the interview.");
-  }
-};
+
+    try {
+      setLoading(true);
+
+      const res = await API.post("/interview/start", {
+        role: role.trim(),
+        difficulty,
+        questions: questionCount,
+      });
+
+      if (res.data.success && Array.isArray(res.data.questions) && res.data.questions.length > 0) {
+        setQuestions(res.data.questions);
+        toast.success("Questions generated! Starting session...");
+        navigate("/interview-session");
+      } else {
+        toast.error("Unable to generate interview questions. Please try again.");
+      }
+    } catch (err) {
+      console.error("Start Interview Error:", err.message);
+      toast.error(
+        err.response?.data?.message || "Failed to start interview. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="interview-page">
-      <div className="setup-card">
-        <h1>AI Interview Setup</h1>
+    <>
+      <Navbar />
+      <Toaster position="top-right" />
+      <div className="interview-page">
+        <div className="setup-card">
+          <h1>AI Interview Setup</h1>
+          <p>Configure your mock interview session before starting.</p>
 
-        <p>Configure your interview before starting.</p>
+          <label>Interview Role</label>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            disabled={loading}
+          >
+            <option value="MERN">MERN Stack Developer</option>
+            <option value="React">React Frontend Developer</option>
+            <option value="Node.js">Node.js Backend Developer</option>
+            <option value="Full Stack Developer">Full Stack Developer</option>
+            <option value="Python">Python Developer</option>
+            <option value="Java">Java Software Engineer</option>
+            <option value="SQL">Database / SQL Engineer</option>
+            <option value="DSA">Data Structures & Algorithms</option>
+            <option value="DevOps">DevOps / Cloud Engineer</option>
+          </select>
 
-        <label>Interview Role</label>
+          <label>Difficulty</label>
+          <select
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+            disabled={loading}
+          >
+            <option value="Easy">Easy (Fundamentals & Syntax)</option>
+            <option value="Medium">Medium (Design, Practical & Trade-offs)</option>
+            <option value="Hard">Hard (Deep Internals & Distributed Systems)</option>
+          </select>
 
-        <select
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-        >
-          <option value="MERN">MERN</option>
-          <option value="React">React</option>
-          <option value="Java">Java</option>
-          <option value="Python">Python</option>
-          <option value="SQL">SQL</option>
-          <option value="DSA">DSA</option>
-        </select>
+          <label>Number of Questions</label>
+          <input
+            type="number"
+            min="3"
+            max="15"
+            value={questionCount}
+            onChange={(e) => setQuestionCount(Number(e.target.value))}
+            disabled={loading}
+          />
 
-        <label>Difficulty</label>
-
-        <select
-          value={difficulty}
-          onChange={(e) => setDifficulty(e.target.value)}
-        >
-          <option value="Easy">Easy</option>
-          <option value="Medium">Medium</option>
-          <option value="Hard">Hard</option>
-        </select>
-
-        <label>Number of Questions</label>
-
-        <input
-          type="number"
-          min="5"
-          max="30"
-          value={questionCount}
-          onChange={(e) => setQuestionCount(Number(e.target.value))}
-        />
-
-        <button
-          className="start-btn"
-          onClick={startInterview}
-        >
-          Start AI Interview
-        </button>
+          <button
+            className="start-btn"
+            onClick={startInterview}
+            disabled={loading}
+            style={{ opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
+          >
+            {loading ? "Generating Questions with AI..." : "Start AI Interview"}
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

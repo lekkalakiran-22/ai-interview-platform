@@ -1,13 +1,11 @@
-import { createContext, useContext, useState } from "react";
+import { useState } from "react";
+import { InterviewContext } from "./useInterview";
 
-const InterviewContext = createContext();
-
-export const InterviewProvider = ({ children }) => {
+export function InterviewProvider({ children }) {
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [result, setResult] = useState(null);
-
-const [role, setRole] = useState("MERN");
+  const [role, setRole] = useState("MERN");
   const [difficulty, setDifficulty] = useState("Easy");
 
   return (
@@ -15,16 +13,12 @@ const [role, setRole] = useState("MERN");
       value={{
         questions,
         setQuestions,
-
         answers,
         setAnswers,
-
         result,
         setResult,
-
         role,
-        setRole ,
-
+        setRole,
         difficulty,
         setDifficulty,
       }}
@@ -32,6 +26,4 @@ const [role, setRole] = useState("MERN");
       {children}
     </InterviewContext.Provider>
   );
-};
-
-export const useInterview = () => useContext(InterviewContext);
+}

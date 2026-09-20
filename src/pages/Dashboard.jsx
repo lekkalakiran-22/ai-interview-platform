@@ -19,7 +19,7 @@ import "../App.css";
 
 function Dashboard() {
   const [user, setUser] = useState(null);
-
+  const [loading, setLoading] = useState(true);
   const [recentInterviews, setRecentInterviews] = useState([]);
   const [chartData, setChartData] = useState([]);
   const [skillProgress, setSkillProgress] = useState([]);
@@ -34,27 +34,50 @@ function Dashboard() {
   });
 
   useEffect(() => {
-    fetchDashboard();
+    let ignore = false;
+
+    API.get("/dashboard")
+      .then((res) => {
+        if (!ignore && res.data?.success) {
+          setUser(res.data.user);
+          setStats(res.data.analytics || {
+            totalInterviews: 0,
+            averageScore: 0,
+            bestScore: 0,
+            latestScore: 0,
+            streak: 0,
+          });
+          setRecentInterviews(res.data.recentInterviews || []);
+          setChartData(res.data.chartData || []);
+          setSkillProgress(res.data.skillProgress || []);
+          setWeeklyActivity(res.data.weeklyActivity || []);
+        }
+      })
+      .catch((err) => {
+        console.error("Dashboard Load Error:", err.message);
+      })
+      .finally(() => {
+        if (!ignore) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
   }, []);
 
-  const fetchDashboard = async () => {
-    try {
-      const res = await API.get("/dashboard");
-       console.log("Dashboard Response:", res.data);
-
-
-      if (res.data.success) {
-        setUser(res.data.user);
-        setStats(res.data.analytics);
-        setRecentInterviews(res.data.recentInterviews || []);
-        setChartData(res.data.chartData || []);
-        setSkillProgress(res.data.skillProgress || []);
-        setWeeklyActivity(res.data.weeklyActivity || []);
-      }
-    } catch (err) {
-      console.log(err);
-    }
-  };
+  if (loading && !user) {
+    return (
+      <>
+        <Navbar />
+        <div style={{ textAlign: "center", padding: "100px 20px", color: "#94a3b8" }}>
+          <div style={{ display: "inline-block", width: "40px", height: "40px", border: "3px solid #334155", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 1s linear infinite", marginBottom: "16px" }}></div>
+          <p style={{ fontSize: "16px" }}>Loading your dashboard...</p>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import API from "../api/axios";
+import API, { SERVER_URL } from "../api/axios";
 import {
   FaUserCircle,
   FaSignOutAlt,
@@ -10,7 +10,6 @@ import {
 
 function Navbar() {
   const navigate = useNavigate();
-  const BASE_URL = "https://ai-interview-platform-backend-q91i.onrender.com";
   const location = useLocation();
 
   const [user, setUser] = useState(null);
@@ -20,7 +19,17 @@ function Navbar() {
   const menuRef = useRef();
 
   useEffect(() => {
-    loadUser();
+    let isMounted = true;
+
+    API.get("/dashboard")
+      .then((res) => {
+        if (isMounted && res.data?.user) {
+          setUser(res.data.user);
+        }
+      })
+      .catch((err) => {
+        console.error("Navbar User Load Error:", err.message);
+      });
 
     const close = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -30,17 +39,11 @@ function Navbar() {
 
     document.addEventListener("click", close);
 
-    return () => document.removeEventListener("click", close);
+    return () => {
+      isMounted = false;
+      document.removeEventListener("click", close);
+    };
   }, []);
-
-  const loadUser = async () => {
-    try {
-      const res = await API.get("/dashboard");
-      setUser(res.data.user);
-    } catch (err) {
-      console.log(err);
-    }
-  };
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -48,12 +51,18 @@ function Navbar() {
     navigate("/");
   };
 
+  const handleNav = (path) => {
+    navigate(path);
+    setMobileMenu(false);
+  };
+
   return (
     <nav className="navbar">
 
       <div
         className="logo"
-        onClick={() => navigate("/dashboard")}
+        onClick={() => handleNav("/dashboard")}
+        style={{ cursor: "pointer" }}
       >
       🤖 AI Interview Platform
       </div>
@@ -66,9 +75,20 @@ function Navbar() {
               ? "active"
               : ""
           }
-          onClick={() => navigate("/dashboard")}
+          onClick={() => handleNav("/dashboard")}
         >
           Dashboard
+        </button>
+
+        <button
+          className={
+            location.pathname === "/interview" || location.pathname === "/interview-session"
+              ? "active"
+              : ""
+          }
+          onClick={() => handleNav("/interview")}
+        >
+          Interview
         </button>
 
         <button
@@ -77,20 +97,21 @@ function Navbar() {
               ? "active"
               : ""
           }
-          onClick={() => navigate("/history")}
+          onClick={() => handleNav("/history")}
         >
           History
         </button>
+
         <button
-    className={
-      location.pathname === "/resume"
-        ? "active"
-        : ""
-    }
-    onClick={() => navigate("/resume")}
-  >
-    Resume Analyzer
-  </button>
+          className={
+            location.pathname === "/resume"
+              ? "active"
+              : ""
+          }
+          onClick={() => handleNav("/resume")}
+        >
+          Resume Analyzer
+        </button>
 
       </div>
 
@@ -108,7 +129,7 @@ function Navbar() {
             {user?.profileImage ? (
              <img
   className="navbar-profile-image"
-  src={`${BASE_URL}/uploads/profile/${user.profileImage}`}
+  src={`${SERVER_URL}/uploads/profile/${user.profileImage}`}
   alt="Profile"
 />
             ) : (

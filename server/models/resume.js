@@ -42,7 +42,7 @@ const resumeSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model(
+module.exports = mongoose.models.Resume || mongoose.model(
   "Resume",
   resumeSchema
 );

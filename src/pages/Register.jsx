@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import API from "../api/axios";
 import toast, { Toaster } from "react-hot-toast";
 
@@ -9,6 +9,8 @@ function Register() {
     email: "",
     password: "",
   });
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
   const handleChange = (e) => {
     setFormData({
@@ -21,17 +23,23 @@ function Register() {
     e.preventDefault();
 
     try {
+      setLoading(true);
       const { data } = await API.post("/auth/register", formData);
 
       localStorage.setItem("token", data.token);
+      if (data.user) {
+        localStorage.setItem("user", JSON.stringify(data.user));
+      }
 
-      toast.success("Registration Successful");
+      toast.success("Registration Successful! Redirecting...");
 
       setTimeout(() => {
-        window.location.href = "/dashboard";
-      }, 1500);
+        navigate("/dashboard");
+      }, 1000);
     } catch (error) {
       toast.error(error.response?.data?.message || "Registration Failed");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -67,7 +75,9 @@ function Register() {
             required
           />
 
-          <button type="submit">Register</button>
+          <button type="submit" disabled={loading}>
+            {loading ? "Creating Account..." : "Register"}
+          </button>
 
           <p>
             Already have an account?{" "}

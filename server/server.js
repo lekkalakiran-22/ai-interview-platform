@@ -20,6 +20,19 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"))
+);
+
+app.get("/", (req, res) => {
+  res.json({
+    success: true,
+    message: "AI Interview Platform API Running",
+  });
+});
+
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/interview", interviewRoutes);
@@ -27,18 +40,30 @@ app.use("/api/evaluation", evaluationRoutes);
 app.use("/api/history", historyRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/profile", profileRoutes);
-app.use(
-  "/uploads",
-  express.static(path.join(__dirname, "uploads"))
-);
-app.use(
-"/api/resume",
-resumeRoutes
-);
-app.get("/", (req, res) => {
-  res.json({
-    success: true,
-    message: "AI Interview Platform API Running",
+app.use("/api/resume", resumeRoutes);
+
+// 404 Handler for undefined routes (must be after all API routes)
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.originalUrl}`,
+  });
+});
+
+// Centralized error handling middleware
+app.use((err, req, res, next) => {
+  console.error("Unhandled Error:", err.message);
+
+  if (err.name === "MulterError") {
+    return res.status(400).json({
+      success: false,
+      message: `Upload error: ${err.message}`,
+    });
+  }
+
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.message || "Internal server error",
   });
 });
 

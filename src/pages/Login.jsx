@@ -9,6 +9,7 @@ function Login() {
     password: "",
   });
 
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -22,18 +23,21 @@ function Login() {
     e.preventDefault();
 
     try {
+      setLoading(true);
       const { data } = await API.post("/auth/login", formData);
 
-     localStorage.setItem("token", data.token);
-localStorage.setItem("user", JSON.stringify(data.user));
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
 
-      toast.success("Login Successful");
+      toast.success("Login Successful! Redirecting...");
 
       setTimeout(() => {
-  navigate("/dashboard");
-}, 1500);
+        navigate("/dashboard");
+      }, 1000);
     } catch (error) {
       toast.error(error.response?.data?.message || "Login Failed");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -51,6 +55,7 @@ localStorage.setItem("user", JSON.stringify(data.user));
             name="email"
             onChange={handleChange}
             required
+            disabled={loading}
           />
 
           <input
@@ -59,9 +64,12 @@ localStorage.setItem("user", JSON.stringify(data.user));
             name="password"
             onChange={handleChange}
             required
+            disabled={loading}
           />
 
-          <button type="submit">Login</button>
+          <button type="submit" disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
+          </button>
         
             Don't have an account?{" "}
             <Link to="/register">Register</Link>

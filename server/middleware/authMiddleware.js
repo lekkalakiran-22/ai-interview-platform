@@ -10,15 +10,28 @@ const protect = async (req, res, next) => {
       req.headers.authorization.startsWith("Bearer")
     ) {
       token = req.headers.authorization.split(" ")[1];
-    console.log("Authorization Header:", req.headers.authorization);
-console.log("Extracted Token:", token);
       const decoded = jwt.verify(
         token,
         process.env.JWT_SECRET
       );
 
-      req.user = await User.findById(decoded.id).select("-password");
-  console.log("User:", req.user);
+      const user = await User.findById(decoded.id).select("-password");
+
+      if (!user) {
+        return res.status(401).json({
+          success: false,
+          message: "User account no longer exists",
+        });
+      }
+
+      if (user.isBlocked) {
+        return res.status(403).json({
+          success: false,
+          message: "Account is suspended. Please contact support.",
+        });
+      }
+
+      req.user = user;
       next();
     } else {
       return res.status(401).json({
@@ -29,7 +42,7 @@ console.log("Extracted Token:", token);
   } catch (err) {
     return res.status(401).json({
       success: false,
-      message: "Invalid token",
+      message: "Invalid or expired token",
     });
   }
 };

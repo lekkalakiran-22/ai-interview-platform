@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import AdminAPI from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
+import toast, { Toaster } from "react-hot-toast";
 
 function AdminProfile() {
-
   const [profile, setProfile] = useState({
     name: "",
     email: "",
@@ -14,73 +14,71 @@ function AdminProfile() {
     newPassword: "",
   });
 
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
   useEffect(() => {
-    fetchProfile();
-  }, []);
+    let ignore = false;
 
-  const fetchProfile = async () => {
-    try {
-
-      const res = await AdminAPI.get("/admin/profile");
-
-      setProfile({
-        name: res.data.admin.name,
-        email: res.data.admin.email,
+    AdminAPI.get("/admin/profile")
+      .then((res) => {
+        if (!ignore && res.data?.admin) {
+          setProfile({
+            name: res.data.admin.name || "",
+            email: res.data.admin.email || "",
+          });
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          console.error("Admin Profile Fetch Error:", err.message);
+        }
       });
 
-    } catch (err) {
-      console.log(err);
-    }
-  };
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const updateProfile = async (e) => {
-
     e.preventDefault();
-
+    setSavingProfile(true);
     try {
-
       await AdminAPI.put("/admin/profile", profile);
-
-      alert("Profile Updated Successfully");
-
+      toast.success("Profile updated successfully");
+      const currentAdmin = JSON.parse(localStorage.getItem("admin") || "{}");
+      localStorage.setItem("admin", JSON.stringify({ ...currentAdmin, ...profile }));
     } catch (err) {
-
-      alert(err.response?.data?.message);
-
+      toast.error(err.response?.data?.message || "Failed to update profile");
+    } finally {
+      setSavingProfile(false);
     }
-
   };
 
   const changePassword = async (e) => {
-
     e.preventDefault();
-
+    if (!passwords.currentPassword || !passwords.newPassword) {
+      toast.error("Please fill in both password fields");
+      return;
+    }
+    setSavingPassword(true);
     try {
-
-      await AdminAPI.put(
-        "/admin/change-password",
-        passwords
-      );
-
-      alert("Password Updated Successfully");
-
+      await AdminAPI.put("/admin/change-password", passwords);
+      toast.success("Password updated successfully");
       setPasswords({
         currentPassword: "",
         newPassword: "",
       });
-
     } catch (err) {
-
-      alert(err.response?.data?.message);
-
+      toast.error(err.response?.data?.message || "Failed to update password");
+    } finally {
+      setSavingPassword(false);
     }
-
   };
 
   return (
-
     <AdminLayout>
-
+      <Toaster position="top-right" />
       <h1 className="dashboard-title">
         Admin Profile
       </h1>
@@ -118,8 +116,8 @@ function AdminProfile() {
             }
           />
 
-          <button>
-            Save Changes
+          <button disabled={savingProfile}>
+            {savingProfile ? "Saving..." : "Save Changes"}
           </button>
 
         </form>
@@ -155,8 +153,8 @@ function AdminProfile() {
             }
           />
 
-          <button>
-            Update Password
+          <button disabled={savingPassword}>
+            {savingPassword ? "Updating..." : "Update Password"}
           </button>
 
         </form>
