@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import AdminAPI from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
-import { FaArrowLeft, FaCheckCircle, FaExclamationTriangle, FaLightbulb } from "react-icons/fa";
+import { FaArrowLeft, FaCheckCircle, FaExclamationTriangle, FaLightbulb, FaUserTie } from "react-icons/fa";
+import Button from "../../components/ui/Button";
+import Badge from "../../components/ui/Badge";
+import Card from "../../components/ui/Card";
+import Skeleton from "../../components/ui/Skeleton";
 
 function InterviewDetails() {
   const { id } = useParams();
@@ -41,9 +45,22 @@ function InterviewDetails() {
   if (loading) {
     return (
       <AdminLayout>
-        <div style={{ textAlign: "center", padding: "80px 20px", color: "#94a3b8" }}>
-          <div style={{ display: "inline-block", width: "36px", height: "36px", border: "3px solid #334155", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 1s linear infinite", marginBottom: "16px" }}></div>
-          <p>Loading interview details...</p>
+        <div style={{ maxWidth: "900px", margin: "0 auto" }}>
+          <Skeleton width="160px" height="36px" borderRadius="var(--radius-md)" style={{ marginBottom: "24px" }} />
+          <Card style={{ marginBottom: "24px" }}>
+            <Skeleton width="40%" height="28px" style={{ marginBottom: "12px" }} />
+            <Skeleton width="60%" height="16px" style={{ marginBottom: "24px" }} />
+            <div style={{ display: "flex", gap: "16px" }}>
+              <Skeleton width="100px" height="60px" borderRadius="var(--radius-md)" />
+              <Skeleton width="100px" height="60px" borderRadius="var(--radius-md)" />
+              <Skeleton width="100px" height="60px" borderRadius="var(--radius-md)" />
+            </div>
+          </Card>
+          <Skeleton width="30%" height="24px" style={{ marginBottom: "16px" }} />
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <Card><Skeleton width="100%" height="100px" /></Card>
+            <Card><Skeleton width="100%" height="100px" /></Card>
+          </div>
         </div>
       </AdminLayout>
     );
@@ -52,14 +69,24 @@ function InterviewDetails() {
   if (error || !interview) {
     return (
       <AdminLayout>
-        <div style={{ textAlign: "center", padding: "60px 20px" }}>
-          <p style={{ color: "#ef4444", marginBottom: "16px" }}>{error || "Interview record not found."}</p>
-          <button
-            onClick={() => navigate("/admin/interviews")}
-            style={{ padding: "8px 18px", borderRadius: "8px", background: "#334155", color: "#fff", border: "none", cursor: "pointer" }}
-          >
-            &larr; Back to Interviews
-          </button>
+        <div style={{ maxWidth: "600px", margin: "60px auto", textAlign: "center" }}>
+          <Card>
+            <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: "rgba(239, 68, 68, 0.12)", color: "#f87171", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px", fontSize: "20px" }}>
+              <FaExclamationTriangle />
+            </div>
+            <h3 style={{ color: "var(--text-primary)", marginBottom: "8px" }}>Interview Record Not Found</h3>
+            <p style={{ color: "var(--text-muted)", marginBottom: "20px", fontSize: "14px" }}>
+              {error || "The requested mock interview session could not be located in the database."}
+            </p>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => navigate("/admin/interviews")}
+              iconLeft={FaArrowLeft}
+            >
+              Back to Interviews
+            </Button>
+          </Card>
         </div>
       </AdminLayout>
     );
@@ -67,57 +94,96 @@ function InterviewDetails() {
 
   return (
     <AdminLayout>
-      <div style={{ maxWidth: "900px", margin: "0 auto" }}>
-        <button
+      <div style={{ maxWidth: "960px", margin: "0 auto" }}>
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => navigate("/admin/interviews")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            background: "transparent",
-            border: "1px solid #334155",
-            color: "#94a3b8",
-            padding: "8px 14px",
-            borderRadius: "8px",
-            cursor: "pointer",
-            marginBottom: "20px",
-            fontSize: "14px"
-          }}
+          iconLeft={FaArrowLeft}
+          style={{ marginBottom: "20px" }}
         >
-          <FaArrowLeft /> Back to Interviews
-        </button>
+          Back to Interviews
+        </Button>
 
         {/* Header Card */}
-        <div className="details-card" style={{ marginBottom: "24px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
-            <div>
-              <h1 style={{ margin: "0 0 6px", fontSize: "24px", color: "#f8fafc" }}>
-                {interview.role} Interview
-              </h1>
-              <p style={{ color: "#94a3b8", margin: 0, fontSize: "14px" }}>
-                Candidate: <strong style={{ color: "#e2e8f0" }}>{interview.user?.name || "N/A"}</strong> ({interview.user?.email || "No email"})
+        <Card style={{ marginBottom: "24px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "20px" }}>
+            <div style={{ flex: 1, minWidth: "260px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
+                <h1 style={{ margin: 0, fontSize: "24px", color: "var(--text-primary)", fontWeight: "700" }}>
+                  {interview.role} Mock Interview
+                </h1>
+                <Badge variant="purple" size="sm">
+                  {interview.difficulty || "Standard"}
+                </Badge>
+              </div>
+
+              <p style={{ color: "var(--text-secondary)", margin: "0 0 6px 0", fontSize: "14px" }}>
+                Candidate: <strong style={{ color: "var(--text-primary)" }}>{interview.user?.name || "Unknown"}</strong> ({interview.user?.email || "No email provided"})
               </p>
-              <p style={{ color: "#64748b", margin: "4px 0 0", fontSize: "13px" }}>
-                Completed on {interview.createdAt ? new Date(interview.createdAt).toLocaleString() : "N/A"} • Difficulty: <span style={{ textTransform: "capitalize" }}>{interview.difficulty || "standard"}</span>
+
+              <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "13px" }}>
+                Session Timestamp: {interview.createdAt ? new Date(interview.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "N/A"}
               </p>
             </div>
 
             {/* Score Badges */}
-            <div style={{ display: "flex", gap: "12px" }}>
-              <div style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "10px", padding: "12px 18px", textAlign: "center" }}>
-                <div style={{ fontSize: "22px", fontWeight: "bold", color: "#3b82f6" }}>{interview.overallScore ?? 0}%</div>
-                <div style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.5px" }}>Overall</div>
+            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+              <div
+                style={{
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border-subtle)",
+                  borderRadius: "var(--radius-lg)",
+                  padding: "14px 20px",
+                  textAlign: "center",
+                  minWidth: "90px",
+                }}
+              >
+                <div style={{ fontSize: "24px", fontWeight: "700", color: interview.overallScore >= 75 ? "#34d399" : interview.overallScore >= 50 ? "#fbbf24" : "#f87171" }}>
+                  {interview.overallScore ?? 0}%
+                </div>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "2px" }}>
+                  Overall
+                </div>
               </div>
+
               {interview.technicalScore !== undefined && (
-                <div style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "10px", padding: "12px 18px", textAlign: "center" }}>
-                  <div style={{ fontSize: "22px", fontWeight: "bold", color: "#10b981" }}>{interview.technicalScore}%</div>
-                  <div style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.5px" }}>Technical</div>
+                <div
+                  style={{
+                    background: "var(--bg-base)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: "14px 20px",
+                    textAlign: "center",
+                    minWidth: "90px",
+                  }}
+                >
+                  <div style={{ fontSize: "24px", fontWeight: "700", color: "#60a5fa" }}>
+                    {interview.technicalScore}%
+                  </div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "2px" }}>
+                    Technical
+                  </div>
                 </div>
               )}
+
               {interview.communicationScore !== undefined && (
-                <div style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "10px", padding: "12px 18px", textAlign: "center" }}>
-                  <div style={{ fontSize: "22px", fontWeight: "bold", color: "#8b5cf6" }}>{interview.communicationScore}%</div>
-                  <div style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.5px" }}>Communication</div>
+                <div
+                  style={{
+                    background: "var(--bg-base)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: "14px 20px",
+                    textAlign: "center",
+                    minWidth: "90px",
+                  }}
+                >
+                  <div style={{ fontSize: "24px", fontWeight: "700", color: "#c084fc" }}>
+                    {interview.communicationScore}%
+                  </div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "2px" }}>
+                    Communication
+                  </div>
                 </div>
               )}
             </div>
@@ -125,11 +191,19 @@ function InterviewDetails() {
 
           {/* AI Feedback */}
           {interview.feedback && (
-            <div style={{ marginTop: "20px", padding: "16px", background: "rgba(59, 130, 246, 0.08)", border: "1px solid rgba(59, 130, 246, 0.2)", borderRadius: "8px" }}>
-              <h4 style={{ margin: "0 0 6px", color: "#60a5fa", display: "flex", alignItems: "center", gap: "8px", fontSize: "15px" }}>
-                <FaCheckCircle /> AI Assessment Summary
+            <div
+              style={{
+                marginTop: "24px",
+                padding: "18px 20px",
+                background: "rgba(99, 102, 241, 0.08)",
+                border: "1px solid rgba(99, 102, 241, 0.2)",
+                borderRadius: "var(--radius-md)",
+              }}
+            >
+              <h4 style={{ margin: "0 0 8px", color: "#a5b4fc", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: "600" }}>
+                <FaCheckCircle style={{ color: "#818cf8" }} /> Executive AI Assessment Summary
               </h4>
-              <p style={{ margin: 0, color: "#cbd5e1", fontSize: "14px", lineHeight: "1.6" }}>
+              <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "14px", lineHeight: "1.6" }}>
                 {interview.feedback}
               </p>
             </div>
@@ -137,78 +211,106 @@ function InterviewDetails() {
 
           {/* Improvements */}
           {Array.isArray(interview.improvements) && interview.improvements.length > 0 && (
-            <div style={{ marginTop: "16px", padding: "16px", background: "rgba(245, 158, 11, 0.08)", border: "1px solid rgba(245, 158, 11, 0.2)", borderRadius: "8px" }}>
-              <h4 style={{ margin: "0 0 10px", color: "#fbbf24", display: "flex", alignItems: "center", gap: "8px", fontSize: "15px" }}>
-                <FaLightbulb /> Suggested Areas for Improvement
+            <div
+              style={{
+                marginTop: "16px",
+                padding: "18px 20px",
+                background: "rgba(245, 158, 11, 0.08)",
+                border: "1px solid rgba(245, 158, 11, 0.2)",
+                borderRadius: "var(--radius-md)",
+              }}
+            >
+              <h4 style={{ margin: "0 0 10px", color: "#fbbf24", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: "600" }}>
+                <FaLightbulb /> Suggested Development Areas
               </h4>
-              <ul style={{ margin: 0, paddingLeft: "20px", color: "#cbd5e1", fontSize: "14px", lineHeight: "1.6" }}>
+              <ul style={{ margin: 0, paddingLeft: "20px", color: "var(--text-secondary)", fontSize: "14px", lineHeight: "1.6" }}>
                 {interview.improvements.map((tip, idx) => (
-                  <li key={idx} style={{ marginBottom: "4px" }}>{tip}</li>
+                  <li key={idx} style={{ marginBottom: "6px" }}>{tip}</li>
                 ))}
               </ul>
             </div>
           )}
-        </div>
+        </Card>
 
         {/* Questions and Answers */}
-        <h2 style={{ fontSize: "18px", color: "#f8fafc", marginBottom: "16px" }}>
-          Questions & Candidate Responses ({interview.questions?.length || 0})
-        </h2>
+        <div style={{ marginBottom: "16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <h2 style={{ fontSize: "18px", color: "var(--text-primary)", margin: 0, fontWeight: "700" }}>
+            Candidate Transcript ({interview.questions?.length || 0} Questions)
+          </h2>
+          <Badge variant="secondary" size="sm">
+            Full Audit Trail
+          </Badge>
+        </div>
 
         {interview.questions && interview.questions.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             {interview.questions.map((q, idx) => (
-              <div
-                key={idx}
-                style={{
-                  background: "#1e293b",
-                  border: "1px solid #334155",
-                  borderRadius: "10px",
-                  padding: "20px"
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "10px" }}>
-                  <h4 style={{ margin: 0, color: "#f8fafc", fontSize: "15px", fontWeight: "600" }}>
-                    Q{idx + 1}. {q.question || q}
+              <Card key={idx}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "12px" }}>
+                  <h4 style={{ margin: 0, color: "var(--text-primary)", fontSize: "15px", fontWeight: "600", lineHeight: "1.5" }}>
+                    <span style={{ color: "#a78bfa", marginRight: "6px" }}>Q{idx + 1}.</span> {q.question || q}
                   </h4>
                   {q.score !== undefined && (
-                    <span style={{
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                      padding: "2px 8px",
-                      borderRadius: "6px",
-                      background: q.score >= 75 ? "rgba(34, 197, 94, 0.2)" : "rgba(245, 158, 11, 0.2)",
-                      color: q.score >= 75 ? "#4ade80" : "#fbbf24"
-                    }}>
+                    <Badge
+                      variant={q.score >= 75 ? "success" : q.score >= 50 ? "warning" : "danger"}
+                      size="sm"
+                    >
                       {q.score}%
-                    </span>
+                    </Badge>
                   )}
                 </div>
 
                 {q.answer ? (
-                  <div style={{ background: "#0f172a", borderRadius: "8px", padding: "12px 14px", border: "1px solid #1e293b", marginTop: "10px" }}>
-                    <div style={{ fontSize: "11px", color: "#64748b", textTransform: "uppercase", marginBottom: "4px", letterSpacing: "0.5px" }}>Candidate Answer</div>
-                    <p style={{ margin: 0, color: "#e2e8f0", fontSize: "14px", lineHeight: "1.5", whiteSpace: "pre-wrap" }}>{q.answer}</p>
+                  <div
+                    style={{
+                      background: "var(--bg-base)",
+                      borderRadius: "var(--radius-md)",
+                      padding: "14px 16px",
+                      border: "1px solid var(--border-subtle)",
+                      marginTop: "12px",
+                    }}
+                  >
+                    <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", marginBottom: "6px", letterSpacing: "0.05em", fontWeight: "600" }}>
+                      Candidate Response
+                    </div>
+                    <p style={{ margin: 0, color: "var(--text-primary)", fontSize: "14px", lineHeight: "1.6", whiteSpace: "pre-wrap" }}>
+                      {q.answer}
+                    </p>
                   </div>
                 ) : (
-                  <div style={{ color: "#64748b", fontSize: "13px", fontStyle: "italic", marginTop: "6px" }}>
+                  <div style={{ color: "var(--text-dim)", fontSize: "13px", fontStyle: "italic", marginTop: "8px" }}>
                     No answer recorded for this question.
                   </div>
                 )}
 
                 {q.feedback && (
-                  <div style={{ marginTop: "10px", fontSize: "13px", color: "#94a3b8", display: "flex", alignItems: "flex-start", gap: "6px" }}>
-                    <FaExclamationTriangle style={{ color: "#f59e0b", flexShrink: 0, marginTop: "2px" }} />
+                  <div
+                    style={{
+                      marginTop: "12px",
+                      padding: "10px 14px",
+                      background: "rgba(245, 158, 11, 0.06)",
+                      border: "1px solid rgba(245, 158, 11, 0.15)",
+                      borderRadius: "var(--radius-sm)",
+                      fontSize: "13px",
+                      color: "var(--text-secondary)",
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: "8px",
+                      lineHeight: "1.5",
+                    }}
+                  >
+                    <FaExclamationTriangle style={{ color: "#fbbf24", flexShrink: 0, marginTop: "2px" }} />
                     <span>{q.feedback}</span>
                   </div>
                 )}
-              </div>
+              </Card>
             ))}
           </div>
         ) : (
-          <div style={{ textAlign: "center", padding: "30px", background: "#1e293b", borderRadius: "8px", color: "#64748b" }}>
-            No question records stored for this interview.
-          </div>
+          <Card style={{ textAlign: "center", padding: "40px 20px" }}>
+            <FaUserTie style={{ fontSize: "32px", color: "var(--text-dim)", marginBottom: "12px" }} />
+            <p style={{ color: "var(--text-muted)", margin: 0 }}>No transcript questions stored for this interview session.</p>
+          </Card>
         )}
       </div>
     </AdminLayout>

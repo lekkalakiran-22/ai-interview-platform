@@ -1,36 +1,26 @@
 
 
-function WeeklyActivity({ activity }) {
+function WeeklyActivity({ activity = [] }) {
   return (
-    <div className="activity-card">
-
-      <h2>Weekly Activity</h2>
-
-      <div className="activity-grid">
-
-        {activity.map((day, index) => (
-
-          <div
-            className="activity-day"
-            key={index}
-          >
-
-            <div
-              className={
-                day.active
-                  ? "activity-box active"
-                  : "activity-box"
-              }
-            ></div>
-
-            <span>{day.day}</span>
-
-          </div>
-
-        ))}
-
+    <div className="dash-card">
+      <div className="dash-card-header">
+        <div>
+          <h2>Weekly Consistency</h2>
+          <p>Activity cadence over the past 7 days</p>
+        </div>
       </div>
 
+      <div className="week-tracker-grid">
+        {activity.map((item, index) => (
+          <div className="week-day-pill" key={index}>
+            <div
+              className={`week-day-dot ${item.active ? "active" : ""}`}
+              title={`${item.day}: ${item.active ? "Completed interview" : "No interview"}`}
+            />
+            <span className="week-day-name">{item.day}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

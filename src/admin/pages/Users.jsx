@@ -6,14 +6,22 @@ import {
   FaBan,
   FaCheck,
   FaTrash,
+  FaUserFriends,
+  FaExclamationTriangle,
 } from "react-icons/fa";
 import toast, { Toaster } from "react-hot-toast";
+import Badge from "../../components/ui/Badge";
+import Modal from "../../components/ui/Modal";
+import Skeleton from "../../components/ui/Skeleton";
+import EmptyState from "../../components/ui/EmptyState";
+import Button from "../../components/ui/Button";
 
 function Users() {
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [userToDelete, setUserToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const reloadUsers = async () => {
     try {
@@ -77,6 +85,7 @@ function Users() {
     if (!userToDelete) return;
 
     try {
+      setDeleting(true);
       await AdminAPI.delete(`/admin/users/${userToDelete._id}`);
       toast.success("User deleted successfully");
       setUserToDelete(null);
@@ -84,152 +93,220 @@ function Users() {
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.message || "Failed to delete user");
+    } finally {
+      setDeleting(false);
     }
   };
 
   const filteredUsers = users.filter((user) =>
-    user.name.toLowerCase().includes(search.toLowerCase()) ||
-    user.email.toLowerCase().includes(search.toLowerCase())
+    user.name?.toLowerCase().includes(search.toLowerCase()) ||
+    user.email?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <>
       <Toaster position="top-right" />
       <AdminLayout>
-
-      <div className="users-header">
-
-        <h1>User Management</h1>
-
-        <div className="search-box">
-
-          <FaSearch />
-
-          <input
-            type="text"
-            placeholder="Search users..."
-            value={search}
-            onChange={(e) =>
-              setSearch(e.target.value)
-            }
-          />
-
-        </div>
-
-      </div>
-
-      {loading ? (
-        <div style={{ textAlign: "center", padding: "60px 20px", color: "#94a3b8" }}>
-          <div style={{ display: "inline-block", width: "36px", height: "36px", border: "3px solid #334155", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 1s linear infinite", marginBottom: "16px" }}></div>
-          <p>Loading users...</p>
-        </div>
-      ) : (
-        <table className="users-table">
-
-        <thead>
-
-          <tr>
-
-            <th>Name</th>
-
-            <th>Email</th>
-
-            <th>Status</th>
-
-            <th>Actions</th>
-
-          </tr>
-
-        </thead>
-
-        <tbody>
-
-          {filteredUsers.map((user) => (
-
-            <tr key={user._id}>
-
-              <td>{user.name}</td>
-
-              <td>{user.email}</td>
-
-              <td>
-
-                {user.isBlocked ? (
-                  <span className="blocked">
-                    Blocked
-                  </span>
-                ) : (
-                  <span className="active">
-                    Active
-                  </span>
-                )}
-
-              </td>
-
-              <td>
-
-                {user.isBlocked ? (
-                  <button
-                    className="unblock-btn"
-                    title="Unblock User"
-                    onClick={() =>
-                      unblockUser(user._id)
-                    }
-                  >
-                    <FaCheck />
-                  </button>
-                ) : (
-                  <button
-                    className="block-btn"
-                    title="Block User"
-                    onClick={() =>
-                      blockUser(user._id)
-                    }
-                  >
-                    <FaBan />
-                  </button>
-                )}
-
-                <button
-                  className="delete-btn"
-                  title="Delete User"
-                  onClick={() => setUserToDelete(user)}
-                >
-                  <FaTrash />
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {userToDelete && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-          <div style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "12px", padding: "28px", maxWidth: "420px", width: "90%", textAlign: "center" }}>
-            <h3 style={{ color: "#f8fafc", margin: "0 0 12px 0", fontSize: "20px" }}>Confirm User Deletion</h3>
-            <p style={{ color: "#94a3b8", margin: "0 0 24px 0", fontSize: "14px", lineHeight: "1.6" }}>
-              Are you sure you want to permanently delete user <strong style={{ color: "#f8fafc" }}>{userToDelete.name}</strong> ({userToDelete.email})? This action cannot be undone.
+        <div className="users-header">
+          <div>
+            <h1>Candidate Directory</h1>
+            <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: "4px 0 0 0" }}>
+              {users.length} registered candidate {users.length === 1 ? "account" : "accounts"}
             </p>
-            <div style={{ display: "flex", justifyContent: "center", gap: "12px" }}>
-              <button
-                onClick={() => setUserToDelete(null)}
-                style={{ padding: "10px 20px", background: "#334155", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", fontWeight: "600" }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                style={{ padding: "10px 20px", background: "#ef4444", color: "white", border: "none", borderRadius: "6px", cursor: "pointer", fontWeight: "600" }}
-              >
-                Yes, Delete
-              </button>
-            </div>
+          </div>
+
+          <div className="search-box">
+            <FaSearch />
+            <input
+              type="text"
+              placeholder="Search by name or email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
         </div>
-      )}
-    </AdminLayout>
+
+        {loading ? (
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-lg)", padding: "20px" }}>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 0", borderBottom: i < 4 ? "1px solid var(--border-subtle)" : "none" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", width: "35%" }}>
+                  <Skeleton width="38px" height="38px" borderRadius="50%" />
+                  <div style={{ flex: 1 }}>
+                    <Skeleton width="60%" height="16px" style={{ marginBottom: "6px" }} />
+                    <Skeleton width="40%" height="12px" />
+                  </div>
+                </div>
+                <Skeleton width="25%" height="14px" />
+                <Skeleton width="80px" height="24px" borderRadius="var(--radius-full)" />
+                <Skeleton width="90px" height="32px" borderRadius="var(--radius-md)" />
+              </div>
+            ))}
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <EmptyState
+            icon={FaUserFriends}
+            title={search ? "No matching candidates" : "No candidates found"}
+            description={search ? `No candidate matches the query "${search}". Try another search term.` : "There are currently no candidate accounts registered on the platform."}
+            actionLabel={search ? "Clear Search" : undefined}
+            onAction={search ? () => setSearch("") : undefined}
+          />
+        ) : (
+          <div className="table-container">
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th>Candidate</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: "right", paddingRight: "24px" }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user) => (
+                  <tr key={user._id}>
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                        <div
+                          style={{
+                            width: "36px",
+                            height: "36px",
+                            borderRadius: "50%",
+                            background: user.isBlocked
+                              ? "rgba(239, 68, 68, 0.15)"
+                              : "linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(99, 102, 241, 0.25) 100%)",
+                            border: `1px solid ${user.isBlocked ? "rgba(239, 68, 68, 0.3)" : "rgba(139, 92, 246, 0.3)"}`,
+                            color: user.isBlocked ? "#f87171" : "#c4b5fd",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontWeight: "700",
+                            fontSize: "14px",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {user.name ? user.name.charAt(0).toUpperCase() : "U"}
+                        </div>
+                        <div>
+                          <strong style={{ color: "var(--text-primary)", display: "block" }}>
+                            {user.name}
+                          </strong>
+                          <span style={{ fontSize: "12px", color: "var(--text-dim)" }}>
+                            ID: {user._id?.slice(-6)}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td>
+                      <span style={{ color: "var(--text-secondary)" }}>{user.email}</span>
+                    </td>
+
+                    <td>
+                      <Badge variant={user.isBlocked ? "danger" : "success"} dot size="sm">
+                        {user.isBlocked ? "Blocked" : "Active"}
+                      </Badge>
+                    </td>
+
+                    <td style={{ textAlign: "right", paddingRight: "20px" }}>
+                      {user.isBlocked ? (
+                        <button
+                          className="unblock-btn"
+                          title="Unblock User Access"
+                          onClick={() => unblockUser(user._id)}
+                          aria-label="Unblock user"
+                        >
+                          <FaCheck />
+                        </button>
+                      ) : (
+                        <button
+                          className="block-btn"
+                          title="Block User Access"
+                          onClick={() => blockUser(user._id)}
+                          aria-label="Block user"
+                        >
+                          <FaBan />
+                        </button>
+                      )}
+
+                      <button
+                        className="delete-btn"
+                        title="Delete User Permanently"
+                        onClick={() => setUserToDelete(user)}
+                        aria-label="Delete user"
+                      >
+                        <FaTrash />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        <Modal
+          isOpen={Boolean(userToDelete)}
+          onClose={() => setUserToDelete(null)}
+          title="Confirm User Deletion"
+        >
+          {userToDelete && (
+            <div>
+              <div
+                style={{
+                  width: "48px",
+                  height: "48px",
+                  borderRadius: "50%",
+                  background: "rgba(239, 68, 68, 0.12)",
+                  color: "#f87171",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  margin: "0 auto 16px",
+                  fontSize: "20px",
+                }}
+              >
+                <FaExclamationTriangle />
+              </div>
+              <h4 style={{ margin: "0 0 8px", color: "var(--text-primary)", textAlign: "center", fontSize: "16px" }}>
+                Permanently delete {userToDelete.name}?
+              </h4>
+              <p
+                style={{
+                  color: "var(--text-muted)",
+                  margin: "0 0 24px",
+                  fontSize: "14px",
+                  lineHeight: "1.6",
+                  textAlign: "center",
+                }}
+              >
+                Are you sure you want to permanently delete candidate account{" "}
+                <strong style={{ color: "var(--text-primary)" }}>{userToDelete.email}</strong>?
+                All associated interview history and resume scores will be permanently deleted. This action cannot be reversed.
+              </p>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setUserToDelete(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  loading={deleting}
+                  onClick={confirmDelete}
+                  iconLeft={FaTrash}
+                >
+                  Delete Account
+                </Button>
+              </div>
+            </div>
+          )}
+        </Modal>
+      </AdminLayout>
     </>
   );
 }

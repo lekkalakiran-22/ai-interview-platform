@@ -3,8 +3,8 @@ import API from "../api/axios";
 import {
   FaClipboardList,
   FaChartLine,
-  FaTrophy,
-  FaBolt,
+  FaCode,
+  FaComments,
 } from "react-icons/fa";
 
 import Navbar from "../components/Navbar";
@@ -15,7 +15,7 @@ import SkillProgress from "../components/skillprogress";
 import WeeklyActivity from "../components/WeeklyActivity";
 import InterviewStreak from "../components/InterviewStreak";
 import Achievements from "../components/Achievements";
-import "../App.css";
+import Skeleton from "../components/ui/Skeleton";
 
 function Dashboard() {
   const [user, setUser] = useState(null);
@@ -28,6 +28,8 @@ function Dashboard() {
   const [stats, setStats] = useState({
     totalInterviews: 0,
     averageScore: 0,
+    averageTechnicalScore: 0,
+    averageCommunicationScore: 0,
     bestScore: 0,
     latestScore: 0,
     streak: 0,
@@ -43,6 +45,8 @@ function Dashboard() {
           setStats(res.data.analytics || {
             totalInterviews: 0,
             averageScore: 0,
+            averageTechnicalScore: 0,
+            averageCommunicationScore: 0,
             bestScore: 0,
             latestScore: 0,
             streak: 0,
@@ -71,9 +75,24 @@ function Dashboard() {
     return (
       <>
         <Navbar />
-        <div style={{ textAlign: "center", padding: "100px 20px", color: "#94a3b8" }}>
-          <div style={{ display: "inline-block", width: "40px", height: "40px", border: "3px solid #334155", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 1s linear infinite", marginBottom: "16px" }}></div>
-          <p style={{ fontSize: "16px" }}>Loading your dashboard...</p>
+        <div className="dashboard-page-container">
+          <Skeleton height="180px" borderRadius="var(--radius-xl)" style={{ marginBottom: "28px" }} />
+          <div className="kpi-grid">
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} height="104px" borderRadius="var(--radius-lg)" />
+            ))}
+          </div>
+          <div className="dashboard-layout-grid">
+            <div className="dashboard-main-col">
+              <Skeleton height="360px" borderRadius="var(--radius-xl)" />
+              <Skeleton height="280px" borderRadius="var(--radius-xl)" />
+            </div>
+            <div className="dashboard-side-col">
+              <Skeleton height="90px" borderRadius="var(--radius-xl)" />
+              <Skeleton height="180px" borderRadius="var(--radius-xl)" />
+              <Skeleton height="220px" borderRadius="var(--radius-xl)" />
+            </div>
+          </div>
         </div>
       </>
     );
@@ -83,74 +102,101 @@ function Dashboard() {
     <>
       <Navbar />
 
-      {user && <WelcomeCard user={user} />}
+      <main className="dashboard-page-container animate-fade-in">
+        {user && <WelcomeCard user={user} />}
 
-      <div className="dashboard-container">
-
-        <div className="stats-grid">
-
-          <div className="stat-card total-card">
-            <div className="stat-icon">
+        {/* KPI Stats Grid */}
+        <div className="kpi-grid">
+          <div className="kpi-card">
+            <div>
+              <div className="kpi-label">Total Interviews</div>
+              <div className="kpi-value">{stats.totalInterviews}</div>
+              <div className="kpi-subtext">Completed sessions</div>
+            </div>
+            <div
+              className="kpi-icon-wrapper"
+              style={{
+                background: "rgba(59, 130, 246, 0.15)",
+                color: "#60a5fa",
+              }}
+            >
               <FaClipboardList />
             </div>
-
-            <div>
-              <h2>{stats.totalInterviews}</h2>
-              <p>Total Interviews</p>
-              <span>Completed</span>
-            </div>
           </div>
 
-          <div className="stat-card average-card">
-            <div className="stat-icon">
+          <div className="kpi-card">
+            <div>
+              <div className="kpi-label">Average Score</div>
+              <div className="kpi-value">{stats.averageScore}%</div>
+              <div className="kpi-subtext">Overall benchmark</div>
+            </div>
+            <div
+              className="kpi-icon-wrapper"
+              style={{
+                background: "rgba(16, 185, 129, 0.15)",
+                color: "#34d399",
+              }}
+            >
               <FaChartLine />
             </div>
+          </div>
 
+          <div className="kpi-card">
             <div>
-              <h2>{stats.averageScore}%</h2>
-              <p>Average Score</p>
-              <span>Overall Performance</span>
+              <div className="kpi-label">Technical Mastery</div>
+              <div className="kpi-value">
+                {stats.averageTechnicalScore || stats.bestScore || 0}%
+              </div>
+              <div className="kpi-subtext">Coding &amp; architecture</div>
+            </div>
+            <div
+              className="kpi-icon-wrapper"
+              style={{
+                background: "rgba(139, 92, 246, 0.15)",
+                color: "#a78bfa",
+              }}
+            >
+              <FaCode />
             </div>
           </div>
 
-          <div className="stat-card best-card">
-            <div className="stat-icon">
-              <FaTrophy />
-            </div>
-
+          <div className="kpi-card">
             <div>
-              <h2>{stats.bestScore}%</h2>
-              <p>Best Score</p>
-              <span>Highest Achievement</span>
+              <div className="kpi-label">Communication Score</div>
+              <div className="kpi-value">
+                {stats.averageCommunicationScore || stats.latestScore || 0}%
+              </div>
+              <div className="kpi-subtext">Articulation &amp; clarity</div>
+            </div>
+            <div
+              className="kpi-icon-wrapper"
+              style={{
+                background: "rgba(245, 158, 11, 0.15)",
+                color: "#fbbf24",
+              }}
+            >
+              <FaComments />
             </div>
           </div>
-
-          <div className="stat-card latest-card">
-            <div className="stat-icon">
-              <FaBolt />
-            </div>
-
-            <div>
-              <h2>{stats.latestScore}%</h2>
-              <p>Latest Score</p>
-              <span>Most Recent Interview</span>
-            </div>
-          </div>
-
         </div>
 
-        <PerformanceChart data={chartData} />
-        <InterviewStreak streak={stats.streak} />
+        {/* Two-Column Cockpit Layout */}
+        <div className="dashboard-layout-grid">
+          {/* Main Visualizations Column */}
+          <div className="dashboard-main-col">
+            <PerformanceChart data={chartData} />
+            <RecentInterviews interviews={recentInterviews} />
+          </div>
 
-        <Achievements stats={stats} />
-
-        <SkillProgress skills={skillProgress} />
-
-        <WeeklyActivity activity={weeklyActivity} />
-
-        <RecentInterviews interviews={recentInterviews} />
-
-      </div>
+          {/* Side Progress & Milestones Column */}
+          <div className="dashboard-side-col">
+            <InterviewStreak streak={stats.streak} />
+            <Achievements stats={stats} />
+            <SkillProgress skills={skillProgress} />
+            <WeeklyActivity activity={weeklyActivity} />
+          </div>
+        </div>
+      </main>
     </>
   );
 }

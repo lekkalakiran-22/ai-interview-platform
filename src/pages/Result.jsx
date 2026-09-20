@@ -3,7 +3,21 @@ import { Navigate, useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import generateCertificate from "../utils/generateCertificate";
 import Navbar from "../components/Navbar";
-import { FaTrophy, FaCode, FaComments, FaFilePdf, FaAward, FaArrowLeft } from "react-icons/fa";
+import ScoreGauge from "../components/ui/ScoreGauge";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import {
+  FaTrophy,
+  FaCode,
+  FaComments,
+  FaFilePdf,
+  FaAward,
+  FaArrowLeft,
+  FaRedo,
+  FaCheckCircle,
+  FaArrowRight,
+  FaBrain,
+} from "react-icons/fa";
 
 function Result() {
   const { result, role } = useInterview();
@@ -31,7 +45,11 @@ function Result() {
 
     pdf.setFontSize(11);
     pdf.setTextColor(148, 163, 184);
-    pdf.text(`Candidate: ${user?.name || "Candidate"} | Role: ${role || "Software Developer"} | Date: ${new Date().toLocaleDateString()}`, 20, 30);
+    pdf.text(
+      `Candidate: ${user?.name || "Candidate"} | Role: ${role || "Software Developer"} | Date: ${new Date().toLocaleDateString()}`,
+      20,
+      30
+    );
 
     // Scores Summary Box
     pdf.setTextColor(15, 23, 42);
@@ -94,111 +112,243 @@ function Result() {
   const technical = Number(result.technicalScore) || overall;
   const communication = Number(result.communicationScore) || overall;
 
+  const strengths = result.strengths || [];
+  const weaknesses = result.weaknesses || result.improvements || [];
+
   return (
     <>
       <Navbar />
-      <div className="result-page">
-        <div className="result-card">
-          <div style={{ textAlign: "center", marginBottom: "30px" }}>
-            <span style={{ display: "inline-block", background: "rgba(59, 130, 246, 0.15)", color: "#60a5fa", padding: "6px 16px", borderRadius: "20px", fontSize: "14px", fontWeight: "600", marginBottom: "10px" }}>
-              Interview Complete
-            </span>
-            <h1 style={{ fontSize: "32px", color: "#f8fafc", margin: "0 0 10px 0" }}>
-              Evaluation Report
+
+      <main className="result-container-modern animate-fade-in">
+        {/* Hero Header Card */}
+        <section className="result-hero-card">
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
+              <Badge variant="success" size="md">
+                Evaluation Complete
+              </Badge>
+              <Badge variant="primary" size="md">
+                {role || "Engineering Role"}
+              </Badge>
+            </div>
+
+            <h1 style={{ fontSize: "30px", fontWeight: "800", color: "#f8fafc", marginBottom: "8px", letterSpacing: "-0.02em" }}>
+              AI Performance Assessment
             </h1>
-            <p style={{ color: "#94a3b8", fontSize: "15px" }}>
-              Performance review for <strong style={{ color: "#38bdf8" }}>{role}</strong> interview
+            <p style={{ color: "var(--text-muted)", fontSize: "15px", maxWidth: "560px", lineHeight: "1.5" }}>
+              Comprehensive diagnostic evaluation generated for <strong>{user?.name || "Candidate"}</strong>.
+              Review your technical accuracy, communication maturity, and targeted recommendations.
             </p>
           </div>
 
-          {/* Scores Row */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px", marginBottom: "30px" }}>
-            <div style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "12px", padding: "20px", textAlign: "center" }}>
-              <div style={{ color: "#f59e0b", fontSize: "24px", marginBottom: "8px" }}><FaTrophy /></div>
-              <h2 style={{ fontSize: "28px", color: "#f8fafc", margin: "0 0 4px 0" }}>{overall}%</h2>
-              <span style={{ fontSize: "13px", color: "#94a3b8" }}>Overall Score</span>
-            </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <ScoreGauge score={overall} size={150} strokeWidth={12} label="Overall Score" showGlow={true} />
+          </div>
+        </section>
 
-            <div style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "12px", padding: "20px", textAlign: "center" }}>
-              <div style={{ color: "#3b82f6", fontSize: "24px", marginBottom: "8px" }}><FaCode /></div>
-              <h2 style={{ fontSize: "28px", color: "#f8fafc", margin: "0 0 4px 0" }}>{technical}%</h2>
-              <span style={{ fontSize: "13px", color: "#94a3b8" }}>Technical Score</span>
+        {/* 3-Score KPI Grid */}
+        <section className="result-score-grid">
+          <div className="result-score-card">
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "var(--radius-lg)",
+                background: "rgba(245, 158, 11, 0.15)",
+                color: "#fbbf24",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "22px",
+                flexShrink: 0,
+              }}
+            >
+              <FaTrophy />
             </div>
-
-            <div style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "12px", padding: "20px", textAlign: "center" }}>
-              <div style={{ color: "#10b981", fontSize: "24px", marginBottom: "8px" }}><FaComments /></div>
-              <h2 style={{ fontSize: "28px", color: "#f8fafc", margin: "0 0 4px 0" }}>{communication}%</h2>
-              <span style={{ fontSize: "13px", color: "#94a3b8" }}>Communication</span>
+            <div>
+              <div style={{ fontSize: "26px", fontWeight: "700", color: "var(--text-primary)" }}>
+                {overall}%
+              </div>
+              <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-secondary)" }}>
+                Composite Score
+              </div>
+              <div style={{ fontSize: "11px", color: "var(--text-dim)" }}>
+                Aggregated interview ranking
+              </div>
             </div>
           </div>
 
-          {/* Strengths & Weaknesses */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px", marginBottom: "25px" }}>
-            <div style={{ background: "rgba(16, 185, 129, 0.08)", border: "1px solid rgba(16, 185, 129, 0.2)", borderRadius: "10px", padding: "20px" }}>
-              <h3 style={{ color: "#34d399", fontSize: "18px", marginTop: 0, marginBottom: "12px" }}>
-                ✔ Key Strengths
-              </h3>
-              <ul style={{ paddingLeft: "20px", margin: 0, color: "#e2e8f0", lineHeight: "1.7" }}>
-                {(result.strengths || []).map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
+          <div className="result-score-card">
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "var(--radius-lg)",
+                background: "rgba(59, 130, 246, 0.15)",
+                color: "#60a5fa",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "22px",
+                flexShrink: 0,
+              }}
+            >
+              <FaCode />
             </div>
-
-            <div style={{ background: "rgba(239, 68, 68, 0.08)", border: "1px solid rgba(239, 68, 68, 0.2)", borderRadius: "10px", padding: "20px" }}>
-              <h3 style={{ color: "#f87171", fontSize: "18px", marginTop: 0, marginBottom: "12px" }}>
-                ➜ Areas to Improve
-              </h3>
-              <ul style={{ paddingLeft: "20px", margin: 0, color: "#e2e8f0", lineHeight: "1.7" }}>
-                {(result.weaknesses || result.improvements || []).map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
+            <div>
+              <div style={{ fontSize: "26px", fontWeight: "700", color: "var(--text-primary)" }}>
+                {technical}%
+              </div>
+              <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-secondary)" }}>
+                Technical Competency
+              </div>
+              <div style={{ fontSize: "11px", color: "var(--text-dim)" }}>
+                Algorithms &amp; architecture
+              </div>
             </div>
           </div>
 
-          {/* AI Feedback */}
-          <div style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "10px", padding: "20px", marginBottom: "30px" }}>
-            <h3 style={{ color: "#60a5fa", fontSize: "18px", marginTop: 0, marginBottom: "10px" }}>
-              🤖 AI Feedback & Recommendations
+          <div className="result-score-card">
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "var(--radius-lg)",
+                background: "rgba(16, 185, 129, 0.15)",
+                color: "#34d399",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "22px",
+                flexShrink: 0,
+              }}
+            >
+              <FaComments />
+            </div>
+            <div>
+              <div style={{ fontSize: "26px", fontWeight: "700", color: "var(--text-primary)" }}>
+                {communication}%
+              </div>
+              <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-secondary)" }}>
+                Communication Clarity
+              </div>
+              <div style={{ fontSize: "11px", color: "var(--text-dim)" }}>
+                Articulation &amp; structure
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Strengths & Improvement Areas Grid */}
+        <section className="result-insights-grid">
+          <div className="insight-card-strengths">
+            <h3 style={{ fontSize: "16px", fontWeight: "700", color: "#34d399", display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+              <FaCheckCircle />
+              <span>Key Demonstrated Strengths</span>
             </h3>
-            <p style={{ color: "#cbd5e1", lineHeight: "1.7", margin: 0, fontSize: "15px" }}>
-              {result.feedback}
-            </p>
+            {strengths.length === 0 ? (
+              <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>Solid foundation observed across questions.</p>
+            ) : (
+              strengths.map((item, idx) => (
+                <div className="insight-item" key={idx}>
+                  <FaCheckCircle style={{ color: "#34d399", marginTop: "3px", flexShrink: 0, fontSize: "13px" }} />
+                  <span>{item}</span>
+                </div>
+              ))
+            )}
           </div>
 
-          {/* Actions */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "center" }}>
-            <button
-              className="dashboard-btn"
-              onClick={() => navigate("/dashboard")}
-              style={{ display: "flex", alignItems: "center", gap: "8px" }}
-            >
-              <FaArrowLeft /> Back to Dashboard
-            </button>
-            <button
-              className="download-btn"
-              onClick={downloadReport}
-              style={{ display: "flex", alignItems: "center", gap: "8px" }}
-            >
-              <FaFilePdf /> Download PDF Report
-            </button>
-            <button
-              className="certificate-btn"
-              onClick={() =>
-                generateCertificate(
-                  user?.name || "Candidate",
-                  role,
-                  overall
-                )
-              }
-              style={{ display: "flex", alignItems: "center", gap: "8px" }}
-            >
-              <FaAward /> Download Certificate
-            </button>
+          <div className="insight-card-weaknesses">
+            <h3 style={{ fontSize: "16px", fontWeight: "700", color: "#f87171", display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+              <FaArrowRight />
+              <span>Targeted Improvement Areas</span>
+            </h3>
+            {weaknesses.length === 0 ? (
+              <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>No critical deficits identified.</p>
+            ) : (
+              weaknesses.map((item, idx) => (
+                <div className="insight-item" key={idx}>
+                  <FaArrowRight style={{ color: "#f87171", marginTop: "3px", flexShrink: 0, fontSize: "12px" }} />
+                  <span>{item}</span>
+                </div>
+              ))
+            )}
           </div>
-        </div>
-      </div>
+        </section>
+
+        {/* Comprehensive AI Feedback Panel */}
+        <section className="result-feedback-panel">
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+            <div
+              style={{
+                width: "32px",
+                height: "32px",
+                borderRadius: "var(--radius-md)",
+                background: "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
+                color: "#ffffff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "15px",
+              }}
+            >
+              <FaBrain />
+            </div>
+            <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)" }}>
+              Comprehensive AI Evaluation &amp; Strategic Feedback
+            </h2>
+          </div>
+
+          <p style={{ color: "var(--text-secondary)", fontSize: "15px", lineHeight: "1.7", margin: 0, whiteSpace: "pre-line" }}>
+            {result.feedback || "Your evaluation has been recorded and synthesized into your skill profile."}
+          </p>
+        </section>
+
+        {/* Bottom Action Controls */}
+        <section className="result-actions-panel">
+          <Button
+            variant="primary"
+            size="md"
+            icon={FaRedo}
+            onClick={() => navigate("/interview")}
+          >
+            Retake Interview
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="md"
+            icon={FaFilePdf}
+            onClick={downloadReport}
+          >
+            Download PDF Report
+          </Button>
+
+          <Button
+            variant="outline"
+            size="md"
+            icon={FaAward}
+            onClick={() =>
+              generateCertificate(
+                user?.name || "Candidate",
+                role,
+                overall
+              )
+            }
+          >
+            Download Certificate
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="md"
+            icon={FaArrowLeft}
+            onClick={() => navigate("/dashboard")}
+          >
+            Return to Dashboard
+          </Button>
+        </section>
+      </main>
     </>
   );
 }

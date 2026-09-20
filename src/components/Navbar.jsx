@@ -2,10 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import API, { SERVER_URL } from "../api/axios";
 import {
+  FaBrain,
+  FaChartLine,
+  FaTerminal,
+  FaHistory,
+  FaFileAlt,
   FaUserCircle,
   FaSignOutAlt,
   FaBars,
-  FaTimes
+  FaTimes,
+  FaChevronDown,
 } from "react-icons/fa";
 
 function Navbar() {
@@ -56,127 +62,188 @@ function Navbar() {
     setMobileMenu(false);
   };
 
-  return (
-    <nav className="navbar">
+  const isInterviewActive =
+    location.pathname === "/interview" ||
+    location.pathname === "/interview-session" ||
+    location.pathname === "/result";
 
-      <div
-        className="logo"
-        onClick={() => handleNav("/dashboard")}
-        style={{ cursor: "pointer" }}
-      >
-      🤖 AI Interview Platform
+  return (
+    <nav className="navbar-modern">
+      {/* Brand / Logo */}
+      <div className="nav-brand" onClick={() => handleNav("/dashboard")}>
+        <div className="nav-brand-icon">
+          <FaBrain />
+        </div>
+        <span className="nav-brand-title">PrepAI</span>
+        <span className="nav-brand-badge">Platform</span>
       </div>
 
-      <div className={`nav-center ${mobileMenu ? "show" : ""}`}>
-
+      {/* Desktop Links */}
+      <div className="nav-links-desktop">
         <button
-          className={
-            location.pathname === "/dashboard"
-              ? "active"
-              : ""
-          }
+          className={`nav-item-btn ${location.pathname === "/dashboard" ? "active" : ""}`}
           onClick={() => handleNav("/dashboard")}
         >
-          Dashboard
+          <FaChartLine style={{ fontSize: "14px" }} />
+          <span>Dashboard</span>
         </button>
 
         <button
-          className={
-            location.pathname === "/interview" || location.pathname === "/interview-session"
-              ? "active"
-              : ""
-          }
+          className={`nav-item-btn ${isInterviewActive ? "active" : ""}`}
           onClick={() => handleNav("/interview")}
         >
-          Interview
+          <FaTerminal style={{ fontSize: "14px" }} />
+          <span>Interview</span>
         </button>
 
         <button
-          className={
-            location.pathname === "/history"
-              ? "active"
-              : ""
-          }
+          className={`nav-item-btn ${location.pathname === "/history" ? "active" : ""}`}
           onClick={() => handleNav("/history")}
         >
-          History
+          <FaHistory style={{ fontSize: "14px" }} />
+          <span>History</span>
         </button>
 
         <button
-          className={
-            location.pathname === "/resume"
-              ? "active"
-              : ""
-          }
+          className={`nav-item-btn ${location.pathname === "/resume" ? "active" : ""}`}
           onClick={() => handleNav("/resume")}
         >
-          Resume Analyzer
+          <FaFileAlt style={{ fontSize: "14px" }} />
+          <span>Resume Analyzer</span>
         </button>
-
       </div>
 
-      <div className="nav-right">
-
-        <div
-          className="profile"
-          ref={menuRef}
-        >
+      {/* Right Controls: Profile & Mobile Toggle */}
+      <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+        <div className="nav-profile-menu" ref={menuRef}>
           <div
-            className="profile-info"
+            className="nav-profile-trigger"
             onClick={() => setOpen(!open)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === "Enter" && setOpen(!open)}
           >
-
             {user?.profileImage ? (
-             <img
-  className="navbar-profile-image"
-  src={`${SERVER_URL}/uploads/profile/${user.profileImage}`}
-  alt="Profile"
-/>
+              <img
+                className="nav-avatar-img"
+                src={`${SERVER_URL}/uploads/profile/${user.profileImage}`}
+                alt="Profile"
+              />
             ) : (
-              <div className="avatar">
-                {user?.name?.charAt(0)}
+              <div className="nav-avatar-placeholder">
+                {user?.name?.charAt(0).toUpperCase() || "U"}
               </div>
             )}
-
-            <span>{user?.name}</span>
-
+            <span className="nav-profile-name">{user?.name || "Candidate"}</span>
+            <FaChevronDown
+              style={{
+                fontSize: "11px",
+                color: "var(--text-dim)",
+                transform: open ? "rotate(180deg)" : "none",
+                transition: "transform 0.2s ease",
+              }}
+            />
           </div>
 
           {open && (
-            <div className="dropdown">
+            <div className="nav-dropdown-modern">
+              <div className="nav-dropdown-header">
+                <div className="nav-dropdown-header-name">{user?.name || "User"}</div>
+                <div className="nav-dropdown-header-email">{user?.email || "candidate@prepai.dev"}</div>
+              </div>
 
               <button
-                onClick={() => navigate("/profile")}
+                className="nav-dropdown-item"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/profile");
+                }}
               >
-                <FaUserCircle />
-                Profile
+                <FaUserCircle style={{ fontSize: "15px" }} />
+                <span>My Profile</span>
               </button>
 
               <button
-                onClick={logout}
+                className="nav-dropdown-item danger"
+                onClick={() => {
+                  setOpen(false);
+                  logout();
+                }}
               >
-                <FaSignOutAlt />
-                Logout
+                <FaSignOutAlt style={{ fontSize: "15px" }} />
+                <span>Sign Out</span>
               </button>
-
             </div>
           )}
-
         </div>
 
-        <div
-          className="mobile-icon"
-          onClick={() =>
-            setMobileMenu(!mobileMenu)
-          }
+        {/* Mobile Hamburger Toggle */}
+        <button
+          className="mobile-nav-toggle"
+          onClick={() => setMobileMenu(!mobileMenu)}
+          aria-label={mobileMenu ? "Close Navigation Menu" : "Open Navigation Menu"}
         >
           {mobileMenu ? <FaTimes /> : <FaBars />}
-        </div>
-
+        </button>
       </div>
 
+      {/* Mobile Drawer */}
+      {mobileMenu && (
+        <div className="mobile-drawer animate-fade-in">
+          <button
+            className={`nav-item-btn ${location.pathname === "/dashboard" ? "active" : ""}`}
+            onClick={() => handleNav("/dashboard")}
+          >
+            <FaChartLine style={{ fontSize: "16px" }} />
+            <span>Dashboard</span>
+          </button>
+
+          <button
+            className={`nav-item-btn ${isInterviewActive ? "active" : ""}`}
+            onClick={() => handleNav("/interview")}
+          >
+            <FaTerminal style={{ fontSize: "16px" }} />
+            <span>Interview</span>
+          </button>
+
+          <button
+            className={`nav-item-btn ${location.pathname === "/history" ? "active" : ""}`}
+            onClick={() => handleNav("/history")}
+          >
+            <FaHistory style={{ fontSize: "16px" }} />
+            <span>History</span>
+          </button>
+
+          <button
+            className={`nav-item-btn ${location.pathname === "/resume" ? "active" : ""}`}
+            onClick={() => handleNav("/resume")}
+          >
+            <FaFileAlt style={{ fontSize: "16px" }} />
+            <span>Resume Analyzer</span>
+          </button>
+
+          <button
+            className={`nav-item-btn ${location.pathname === "/profile" ? "active" : ""}`}
+            onClick={() => handleNav("/profile")}
+          >
+            <FaUserCircle style={{ fontSize: "16px" }} />
+            <span>Profile</span>
+          </button>
+
+          <div style={{ marginTop: "auto", paddingTop: "16px", borderTop: "1px solid var(--border-subtle)" }}>
+            <button
+              className="nav-item-btn"
+              style={{ color: "var(--danger)", width: "100%" }}
+              onClick={logout}
+            >
+              <FaSignOutAlt style={{ fontSize: "16px" }} />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      )}
     </nav>
   );
 }
 
-export default Navbar;  
+export default Navbar;

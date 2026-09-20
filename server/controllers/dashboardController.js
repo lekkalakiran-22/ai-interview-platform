@@ -37,9 +37,36 @@ exports.getDashboard = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(5);
 
+    const averageTechnicalScore =
+      totalInterviews > 0
+        ? Math.round(
+            interviews.reduce(
+              (sum, item) => sum + (item.technicalScore || 0),
+              0
+            ) / totalInterviews
+          )
+        : 0;
+
+    const averageCommunicationScore =
+      totalInterviews > 0
+        ? Math.round(
+            interviews.reduce(
+              (sum, item) => sum + (item.communicationScore || 0),
+              0
+            ) / totalInterviews
+          )
+        : 0;
+
     const chartData = interviews.map((item, index) => ({
       interview: index + 1,
       score: item.overallScore,
+      technical: item.technicalScore || 0,
+      communication: item.communicationScore || 0,
+      role: item.role,
+      date: new Date(item.createdAt).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      }),
     }));
 
     const roleMap = {};
@@ -110,16 +137,7 @@ exports.getDashboard = async (req, res) => {
         break;
       }
     }
-console.log({
-  totalInterviews,
-  averageScore,
-  bestScore,
-  latestInterview,
-  recentInterviews,
-  chartData,
-  skillProgress,
-  weeklyActivity,
-});
+
     res.json({
       success: true,
       user,
@@ -127,6 +145,8 @@ console.log({
       analytics: {
         totalInterviews,
         averageScore,
+        averageTechnicalScore,
+        averageCommunicationScore,
         bestScore,
         latestScore: latestInterview
           ? latestInterview.overallScore

@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import AdminAPI from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
-import { FaEye, FaTrash, FaSearch } from "react-icons/fa";
+import { FaEye, FaTrash, FaSearch, FaFileAlt, FaExclamationTriangle } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import toast, { Toaster } from "react-hot-toast";
+import Badge from "../../components/ui/Badge";
+import Modal from "../../components/ui/Modal";
+import Skeleton from "../../components/ui/Skeleton";
+import EmptyState from "../../components/ui/EmptyState";
+import Button from "../../components/ui/Button";
 
 function ResumeReports() {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [reportToDelete, setReportToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const navigate = useNavigate();
 
   const reloadReports = async () => {
@@ -51,6 +57,7 @@ function ResumeReports() {
   const confirmDelete = async () => {
     if (!reportToDelete) return;
     try {
+      setDeleting(true);
       await AdminAPI.delete(`/admin/resumes/${reportToDelete._id}`);
       toast.success("Resume report deleted");
       setReportToDelete(null);
@@ -58,6 +65,8 @@ function ResumeReports() {
     } catch (err) {
       console.error("Delete Resume Error:", err.message);
       toast.error(err.response?.data?.message || "Failed to delete resume report");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -71,9 +80,9 @@ function ResumeReports() {
       <Toaster position="top-right" />
       <div className="users-header">
         <div>
-          <h1>Resume Reports</h1>
-          <p style={{ color: "#94a3b8", marginTop: "4px", fontSize: "14px" }}>
-            Total Reports: {reports.length}
+          <h1>Resume Analysis Archive</h1>
+          <p style={{ color: "var(--text-muted)", marginTop: "4px", fontSize: "14px" }}>
+            {reports.length} parsed resume {reports.length === 1 ? "report" : "reports"}
           </p>
         </div>
 
@@ -81,7 +90,7 @@ function ResumeReports() {
           <FaSearch />
           <input
             type="text"
-            placeholder="Search user or role..."
+            placeholder="Search candidate or role..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -89,99 +98,181 @@ function ResumeReports() {
       </div>
 
       {loading ? (
-        <div style={{ textAlign: "center", padding: "60px 20px", color: "#94a3b8" }}>
-          <div style={{ display: "inline-block", width: "36px", height: "36px", border: "3px solid #334155", borderTopColor: "#3b82f6", borderRadius: "50%", animation: "spin 1s linear infinite", marginBottom: "16px" }}></div>
-          <p>Loading resume reports...</p>
+        <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-lg)", padding: "20px" }}>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 0", borderBottom: i < 4 ? "1px solid var(--border-subtle)" : "none" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", width: "30%" }}>
+                <Skeleton width="38px" height="38px" borderRadius="50%" />
+                <div style={{ flex: 1 }}>
+                  <Skeleton width="60%" height="16px" style={{ marginBottom: "6px" }} />
+                  <Skeleton width="40%" height="12px" />
+                </div>
+              </div>
+              <Skeleton width="120px" height="24px" borderRadius="var(--radius-full)" />
+              <Skeleton width="60px" height="24px" borderRadius="var(--radius-full)" />
+              <Skeleton width="90px" height="14px" />
+              <Skeleton width="80px" height="32px" borderRadius="var(--radius-md)" />
+            </div>
+          ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "60px 20px", color: "#94a3b8", background: "#1e293b", borderRadius: "12px" }}>
-          <p>{search ? "No resume reports match your search." : "No resume reports found."}</p>
-        </div>
+        <EmptyState
+          icon={FaFileAlt}
+          title={search ? "No matching resume reports" : "No resume reports"}
+          description={search ? `No parsed resume matches "${search}".` : "No candidate resumes have been submitted for ATS analysis yet."}
+          actionLabel={search ? "Clear Filter" : undefined}
+          onAction={search ? () => setSearch("") : undefined}
+        />
       ) : (
-        <table className="users-table">
-          <thead>
-            <tr>
-              <th>User</th>
-              <th>Detected Role</th>
-              <th>ATS Score</th>
-              <th>Date</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((item) => (
-              <tr key={item._id}>
-                <td>
-                  <strong style={{ color: "#f8fafc" }}>{item.user?.name || "Unknown"}</strong>
-                  <div style={{ fontSize: "12px", color: "#64748b" }}>{item.user?.email || "No email"}</div>
-                </td>
-                <td>{item.detectedRole || "Not specified"}</td>
-                <td>
-                  <span style={{
-                    padding: "4px 10px",
-                    borderRadius: "9999px",
-                    fontWeight: "600",
-                    fontSize: "13px",
-                    background: (item.atsScore >= 75 ? "rgba(34, 197, 94, 0.15)" : item.atsScore >= 50 ? "rgba(245, 158, 11, 0.15)" : "rgba(239, 68, 68, 0.15)"),
-                    color: (item.atsScore >= 75 ? "#4ade80" : item.atsScore >= 50 ? "#fbbf24" : "#f87171"),
-                    border: `1px solid ${item.atsScore >= 75 ? "rgba(34, 197, 94, 0.3)" : item.atsScore >= 50 ? "rgba(245, 158, 11, 0.3)" : "rgba(239, 68, 68, 0.3)"}`
-                  }}>
-                    {item.atsScore ?? 0}%
-                  </span>
-                </td>
-                <td>
-                  {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : "N/A"}
-                </td>
-                <td>
-                  <button
-                    className="view-btn"
-                    title="View Resume Report"
-                    onClick={() => navigate(`/admin/resumes/${item._id}`)}
-                  >
-                    <FaEye />
-                  </button>
-                  <button
-                    className="delete-btn"
-                    title="Delete Resume Report"
-                    onClick={() => setReportToDelete(item)}
-                  >
-                    <FaTrash />
-                  </button>
-                </td>
+        <div className="table-container">
+          <table className="users-table">
+            <thead>
+              <tr>
+                <th>Candidate</th>
+                <th>Detected Target Role</th>
+                <th>ATS Match Score</th>
+                <th>Analysis Date</th>
+                <th style={{ textAlign: "right", paddingRight: "24px" }}>Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filtered.map((item) => (
+                <tr key={item._id}>
+                  <td>
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                      <div
+                        style={{
+                          width: "36px",
+                          height: "36px",
+                          borderRadius: "50%",
+                          background: "rgba(16, 185, 129, 0.15)",
+                          border: "1px solid rgba(16, 185, 129, 0.3)",
+                          color: "#34d399",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontWeight: "700",
+                          fontSize: "14px",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.user?.name ? item.user.name.charAt(0).toUpperCase() : "R"}
+                      </div>
+                      <div>
+                        <strong style={{ color: "var(--text-primary)", display: "block" }}>
+                          {item.user?.name || "Unknown Candidate"}
+                        </strong>
+                        <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                          {item.user?.email || "No email"}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <Badge variant="purple" size="sm">
+                      {item.detectedRole || "Not specified"}
+                    </Badge>
+                  </td>
+                  <td>
+                    <Badge
+                      variant={item.atsScore >= 75 ? "success" : item.atsScore >= 50 ? "warning" : "danger"}
+                      dot
+                      size="sm"
+                    >
+                      {item.atsScore ?? 0}%
+                    </Badge>
+                  </td>
+                  <td>
+                    <span style={{ color: "var(--text-secondary)", fontSize: "13px" }}>
+                      {item.createdAt ? new Date(item.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : "N/A"}
+                    </span>
+                  </td>
+                  <td style={{ textAlign: "right", paddingRight: "20px" }}>
+                    <button
+                      className="view-btn"
+                      title="Inspect Resume Report"
+                      onClick={() => navigate(`/admin/resumes/${item._id}`)}
+                      aria-label="View report"
+                    >
+                      <FaEye />
+                    </button>
+                    <button
+                      className="delete-btn"
+                      title="Delete Report"
+                      onClick={() => setReportToDelete(item)}
+                      aria-label="Delete report"
+                    >
+                      <FaTrash />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {/* Delete Confirmation Modal */}
-      {reportToDelete && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-          <div style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "12px", padding: "28px", maxWidth: "440px", width: "90%", textAlign: "center" }}>
-            <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: "rgba(239, 68, 68, 0.15)", color: "#ef4444", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px", fontSize: "20px" }}>
-              <FaTrash />
+      <Modal
+        isOpen={Boolean(reportToDelete)}
+        onClose={() => setReportToDelete(null)}
+        title="Delete Resume Report"
+      >
+        {reportToDelete && (
+          <div>
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                borderRadius: "50%",
+                background: "rgba(239, 68, 68, 0.12)",
+                color: "#f87171",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 16px",
+                fontSize: "20px",
+              }}
+            >
+              <FaExclamationTriangle />
             </div>
-            <h3 style={{ margin: "0 0 8px", color: "#f8fafc" }}>Delete Resume Report</h3>
-            <p style={{ color: "#94a3b8", fontSize: "14px", lineHeight: "1.5", margin: "0 0 24px" }}>
-              Are you sure you want to delete the report for <strong>{reportToDelete.user?.name || "this user"}</strong> ({reportToDelete.detectedRole})?
+            <h4 style={{ margin: "0 0 8px", color: "var(--text-primary)", textAlign: "center", fontSize: "16px" }}>
+              Delete resume analysis?
+            </h4>
+            <p
+              style={{
+                color: "var(--text-muted)",
+                fontSize: "14px",
+                lineHeight: "1.6",
+                margin: "0 0 24px",
+                textAlign: "center",
+              }}
+            >
+              Are you sure you want to delete the resume report for{" "}
+              <strong style={{ color: "var(--text-primary)" }}>{reportToDelete.user?.name || "this user"}</strong> (
+              {reportToDelete.detectedRole})? This will remove all parsed skills, ATS score calibration, and recommendations.
             </p>
-            <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
-              <button
+            <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
+              <Button
+                variant="secondary"
+                size="md"
                 onClick={() => setReportToDelete(null)}
-                style={{ padding: "10px 20px", borderRadius: "8px", background: "#334155", color: "#f8fafc", border: "none", cursor: "pointer", fontWeight: "500" }}
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="danger"
+                size="md"
+                loading={deleting}
                 onClick={confirmDelete}
-                style={{ padding: "10px 20px", borderRadius: "8px", background: "#ef4444", color: "#fff", border: "none", cursor: "pointer", fontWeight: "500" }}
+                iconLeft={FaTrash}
               >
-                Yes, Delete
-              </button>
+                Delete Report
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </AdminLayout>
   );
 }

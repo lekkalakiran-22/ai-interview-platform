@@ -6,11 +6,17 @@ import {
   FaUserSlash,
   FaUserTie,
   FaFileAlt,
+  FaAward,
+  FaChartLine,
+  FaShieldAlt,
+  FaArrowRight,
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import DashboardChart from "../components/DashboardChart";
 import RecentActivity from "../components/recentActivity";
 import QuickActions from "../components/QuickActions";
+import Skeleton from "../../components/ui/Skeleton";
+import Button from "../../components/ui/Button";
 
 const chartData = [
   { month: "Jan", users: 15, interviews: 8 },
@@ -23,6 +29,7 @@ const chartData = [
 
 function AdminDashboard() {
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
   const [data, setData] = useState({
     totalUsers: 0,
     blockedUsers: 0,
@@ -50,6 +57,11 @@ function AdminDashboard() {
         if (!ignore) {
           console.error("Admin Dashboard Fetch Error:", err.message);
         }
+      })
+      .finally(() => {
+        if (!ignore) {
+          setLoading(false);
+        }
       });
 
     return () => {
@@ -62,126 +74,134 @@ function AdminDashboard() {
       <div className="admin-hero">
         <div className="hero-left">
           <span className="hero-badge">
-            🚀 AI Interview Platform
+            <FaShieldAlt style={{ fontSize: "11px" }} /> Executive Command Center
           </span>
 
           <h1>
-            Welcome Back, {admin.name || "Admin"} 👋
+            Welcome back, {admin.name || "Administrator"}
           </h1>
 
           <p>
-            Manage users, interviews, resume reports and
-            platform analytics from one powerful dashboard.
+            Manage candidate access, review AI interview telemetry, and oversee platform performance from one centralized control plane.
           </p>
 
           <div className="hero-buttons">
-            <button
-              className="hero-btn primary"
+            <Button
+              variant="primary"
+              size="md"
               onClick={() => navigate("/admin/users")}
+              iconRight={FaArrowRight}
             >
-              View Users
-            </button>
+              Manage Users
+            </Button>
 
-            <button
-              className="hero-btn secondary"
+            <Button
+              variant="secondary"
+              size="md"
               onClick={() => navigate("/admin/analytics")}
+              iconLeft={FaChartLine}
             >
               Analytics
-            </button>
+            </Button>
           </div>
         </div>
 
         <div className="hero-right">
           <div className="admin-avatar">
-            👨‍💼
+            <FaShieldAlt style={{ color: "#a78bfa" }} />
           </div>
         </div>
       </div>
 
-      <div className="stats-grid">
+      {loading ? (
+        <div className="stats-grid">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="stat-card" style={{ padding: "20px" }}>
+              <Skeleton width="56px" height="56px" borderRadius="var(--radius-lg)" />
+              <div style={{ flex: 1 }}>
+                <Skeleton width="50%" height="28px" style={{ marginBottom: "8px" }} />
+                <Skeleton width="70%" height="16px" style={{ marginBottom: "4px" }} />
+                <Skeleton width="40%" height="12px" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="stats-grid">
+          <div className="stat-card blue" onClick={() => navigate("/admin/users")}>
+            <div className="stat-icon">
+              <FaUsers />
+            </div>
+            <div className="stat-info">
+              <h2>{data.totalUsers}</h2>
+              <h4>Total Users</h4>
+              <p>Registered candidate profiles</p>
+            </div>
+          </div>
 
-  <div className="stat-card blue">
-    <div className="stat-icon">
-      <FaUsers />
-    </div>
+          <div className="stat-card red" onClick={() => navigate("/admin/users")}>
+            <div className="stat-icon">
+              <FaUserSlash />
+            </div>
+            <div className="stat-info">
+              <h2>{data.blockedUsers}</h2>
+              <h4>Blocked Users</h4>
+              <p>Restricted candidate accounts</p>
+            </div>
+          </div>
 
-    <div className="stat-info">
-      <h2>{data.totalUsers}</h2>
-      <h4>Total Users</h4>
-      <p>Registered Users</p>
-    </div>
-  </div>
+          <div className="stat-card purple" onClick={() => navigate("/admin/interviews")}>
+            <div className="stat-icon">
+              <FaUserTie />
+            </div>
+            <div className="stat-info">
+              <h2>{data.totalInterviews}</h2>
+              <h4>Interviews</h4>
+              <p>Evaluated mock sessions</p>
+            </div>
+          </div>
 
-  <div className="stat-card red">
-    <div className="stat-icon">
-      <FaUserSlash />
-    </div>
+          <div className="stat-card green" onClick={() => navigate("/admin/resumes")}>
+            <div className="stat-icon">
+              <FaFileAlt />
+            </div>
+            <div className="stat-info">
+              <h2>{data.totalResumes}</h2>
+              <h4>Resume Reports</h4>
+              <p>ATS parsed documents</p>
+            </div>
+          </div>
 
-    <div className="stat-info">
-      <h2>{data.blockedUsers}</h2>
-      <h4>Blocked Users</h4>
-      <p>Restricted Accounts</p>
-    </div>
-  </div>
+          <div className="stat-card orange" onClick={() => navigate("/admin/analytics")}>
+            <div className="stat-icon">
+              <FaAward />
+            </div>
+            <div className="stat-info">
+              <h2>84%</h2>
+              <h4>Average Score</h4>
+              <p>Mock interview performance</p>
+            </div>
+          </div>
 
-  <div className="stat-card purple">
-    <div className="stat-icon">
-      <FaUserTie />
-    </div>
+          <div className="stat-card cyan" onClick={() => navigate("/admin/analytics")}>
+            <div className="stat-icon">
+              <FaChartLine />
+            </div>
+            <div className="stat-info">
+              <h2>88%</h2>
+              <h4>ATS Score</h4>
+              <p>Average resume match rate</p>
+            </div>
+          </div>
+        </div>
+      )}
 
-    <div className="stat-info">
-      <h2>{data.totalInterviews}</h2>
-      <h4>Interviews</h4>
-      <p>Completed Interviews</p>
-    </div>
-  </div>
+      <DashboardChart data={chartData} />
 
-  <div className="stat-card green">
-    <div className="stat-icon">
-      <FaFileAlt />
-    </div>
-
-    <div className="stat-info">
-      <h2>{data.totalResumes}</h2>
-      <h4>Resume Reports</h4>
-      <p>AI Analysis Reports</p>
-    </div>
-  </div>
-
-  <div className="stat-card orange">
-    <div className="stat-icon">
-      ⭐
-    </div>
-
-    <div className="stat-info">
-      <h2>84%</h2>
-      <h4>Average Score</h4>
-      <p>Interview Performance</p>
-    </div>
-  </div>
-
-  <div className="stat-card cyan">
-    <div className="stat-icon">
-      📈
-    </div>
-
-    <div className="stat-info">
-      <h2>88%</h2>
-      <h4>ATS Score</h4>
-      <p>Resume Quality</p>
-    </div>
-  </div>
-
-</div>
- <DashboardChart
-  data={chartData}
-/>
-<div className="dashboard-bottom">
-
-  <RecentActivity />
-
-  <QuickActions />
-</div>
+      <div className="dashboard-bottom">
+        <RecentActivity />
+        <QuickActions />
+      </div>
     </AdminLayout>
   );
 }

@@ -5,6 +5,7 @@ import App from "./App";
 
 import { InterviewProvider } from "./context/InterviewContext";
 
+import "./index.css";
 import "./App.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
