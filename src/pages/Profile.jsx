@@ -61,13 +61,16 @@ function Profile() {
         name: name.trim(),
       });
 
+      const updatedUser = res.data.user;
+
       setProfile({
         ...profile,
-        user: res.data.user,
+        user: updatedUser,
       });
 
       setEditing(false);
-      localStorage.setItem("user", JSON.stringify(res.data.user));
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+      window.dispatchEvent(new Event("userUpdated"));
       toast.success("Profile updated successfully!");
     } catch (err) {
       console.error(err);
@@ -92,13 +95,18 @@ function Profile() {
         },
       });
 
+      const updatedUser = res.data.user || {
+        ...profile.user,
+        profileImage: res.data.image,
+      };
+
       setProfile({
         ...profile,
-        user: {
-          ...profile.user,
-          profileImage: res.data.image,
-        },
+        user: updatedUser,
       });
+
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+      window.dispatchEvent(new Event("userUpdated"));
 
       setImage(null);
       toast.success("Profile picture updated!");

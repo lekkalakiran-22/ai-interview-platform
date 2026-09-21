@@ -7,6 +7,9 @@ import Navbar from "../components/Navbar";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
 import EmptyState from "../components/ui/EmptyState";
+import Modal from "../components/ui/Modal";
+import CameraMonitorPanel from "../components/interview/CameraMonitorPanel";
+import { useCameraMonitoring } from "../hooks/useCameraMonitoring";
 import {
   FaArrowLeft,
   FaArrowRight,
@@ -14,6 +17,9 @@ import {
   FaTerminal,
   FaBrain,
   FaLightbulb,
+  FaVideo,
+  FaShieldAlt,
+  FaExclamationTriangle,
 } from "react-icons/fa";
 
 function InterviewSession() {
@@ -30,6 +36,31 @@ function InterviewSession() {
   const [current, setCurrent] = useState(0);
   const [localAnswers, setLocalAnswers] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPermissionModal, setShowPermissionModal] = useState(true);
+
+  const {
+    videoRef,
+    cameraActive,
+    permissionError,
+    faceStatus,
+    faceCount,
+    enableCamera,
+    stopCamera,
+    toggleCamera,
+    getMonitoringSummary,
+  } = useCameraMonitoring();
+
+  const handleEnableCamera = async () => {
+    const success = await enableCamera();
+    if (success) {
+      toast.success("Camera monitoring active");
+      setShowPermissionModal(false);
+    }
+  };
+
+  const handleDismissCamera = () => {
+    setShowPermissionModal(false);
+  };
 
   if (!questions || questions.length === 0) {
     return (
@@ -88,10 +119,14 @@ function InterviewSession() {
       setIsSubmitting(true);
       setAnswers(localAnswers);
 
+      const monitoringData = getMonitoringSummary();
+      stopCamera();
+
       const res = await API.post("/evaluation", {
         role,
         difficulty,
         answers: localAnswers,
+        monitoring: monitoringData,
       });
 
       if (res.data && res.data.overallScore !== undefined) {
@@ -166,6 +201,96 @@ function InterviewSession() {
         </div>
       )}
 
+      {/* Camera Permission Modal */}
+      <Modal
+        isOpen={showPermissionModal}
+        onClose={handleDismissCamera}
+        title="Camera-Based Interview Monitoring"
+        maxWidth="500px"
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "12px",
+              padding: "12px 14px",
+              background: "rgba(99, 102, 241, 0.08)",
+              border: "1px solid rgba(99, 102, 241, 0.2)",
+              borderRadius: "var(--radius-md)",
+            }}
+          >
+            <FaShieldAlt style={{ color: "#818cf8", fontSize: "24px", flexShrink: 0 }} />
+            <div style={{ fontSize: "13px", color: "#c7d2fe", lineHeight: "1.5" }}>
+              This interview can use your camera to monitor face presence during the session. No video is recorded or uploaded to any server.
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px", color: "var(--text-secondary)", lineHeight: "1.5" }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
+              <span style={{ color: "#34d399", fontWeight: "700" }}>✓</span>
+              <span><strong>100% Client-Side:</strong> Face detection executes locally in your browser.</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
+              <span style={{ color: "#34d399", fontWeight: "700" }}>✓</span>
+              <span><strong>Non-Punitive:</strong> Metrics are recorded as session observations and do not penalize your score.</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
+              <span style={{ color: "#34d399", fontWeight: "700" }}>✓</span>
+              <span><strong>Completely Optional:</strong> You can proceed with or without camera monitoring.</span>
+            </div>
+          </div>
+
+          {permissionError && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: "10px",
+                padding: "12px 14px",
+                background: "rgba(239, 68, 68, 0.1)",
+                border: "1px solid rgba(239, 68, 68, 0.25)",
+                borderRadius: "var(--radius-md)",
+                color: "#fca5a5",
+                fontSize: "13px",
+              }}
+            >
+              <FaExclamationTriangle style={{ color: "#f87171", marginTop: "2px", flexShrink: 0 }} />
+              <div>
+                <strong>Camera Access Notice:</strong>
+                <p style={{ margin: "4px 0 0", color: "#fecaca" }}>
+                  {permissionError}
+                </p>
+                <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "12px" }}>
+                  You can continue your interview without camera monitoring.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "8px" }}>
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={handleDismissCamera}
+            >
+              {permissionError ? "Continue Interview" : "Continue Without Camera"}
+            </Button>
+
+            {!permissionError && (
+              <Button
+                variant="primary"
+                size="md"
+                icon={FaVideo}
+                onClick={handleEnableCamera}
+              >
+                Enable Camera
+              </Button>
+            )}
+          </div>
+        </div>
+      </Modal>
+
       <main className="session-page-wrapper animate-fade-in">
         <div className="session-cockpit">
           {/* Top Session Status Bar */}
@@ -199,107 +324,120 @@ function InterviewSession() {
             </div>
           </div>
 
-          {/* Main Question & Answer Card */}
-          <div className="session-main-card">
-            {/* Progress Header */}
-            <div style={{ marginBottom: "24px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-secondary)" }}>
-                  Question {current + 1} of {questions.length}
-                </span>
-                <span style={{ fontSize: "13px", fontWeight: "700", color: "#818cf8" }}>
-                  {progressPercent}% Completed
-                </span>
+          {/* Main Cockpit Content Grid: Question & Answer Card + Camera Monitor Panel */}
+          <div className="session-content-grid">
+            <div className="session-main-card">
+              {/* Progress Header */}
+              <div style={{ marginBottom: "24px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                  <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-secondary)" }}>
+                    Question {current + 1} of {questions.length}
+                  </span>
+                  <span style={{ fontSize: "13px", fontWeight: "700", color: "#818cf8" }}>
+                    {progressPercent}% Completed
+                  </span>
+                </div>
+                <div style={{ width: "100%", height: "6px", background: "rgba(255, 255, 255, 0.08)", borderRadius: "var(--radius-full)", overflow: "hidden" }}>
+                  <div
+                    style={{
+                      width: `${progressPercent}%`,
+                      height: "100%",
+                      background: "linear-gradient(90deg, #6366f1, #8b5cf6)",
+                      transition: "width 0.3s ease",
+                    }}
+                  />
+                </div>
               </div>
-              <div style={{ width: "100%", height: "6px", background: "rgba(255, 255, 255, 0.08)", borderRadius: "var(--radius-full)", overflow: "hidden" }}>
-                <div
-                  style={{
-                    width: `${progressPercent}%`,
-                    height: "100%",
-                    background: "linear-gradient(90deg, #6366f1, #8b5cf6)",
-                    transition: "width 0.3s ease",
-                  }}
-                />
-              </div>
-            </div>
 
-            {/* Question Display */}
-            <h2 className="session-question-text">
-              {questions[current].question}
-            </h2>
+              {/* Question Display */}
+              <h2 className="session-question-text">
+                {questions[current].question}
+              </h2>
 
-            {/* Pro Tip Callout */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: "10px",
-                padding: "12px 16px",
-                background: "rgba(99, 102, 241, 0.08)",
-                border: "1px solid rgba(99, 102, 241, 0.2)",
-                borderRadius: "var(--radius-md)",
-                marginBottom: "20px",
-                fontSize: "13px",
-                color: "#c7d2fe",
-              }}
-            >
-              <FaLightbulb style={{ color: "#facc15", marginTop: "2px", flexShrink: 0 }} />
-              <span>
-                <strong>Tip:</strong> Structure your answer clearly. Explain trade-offs, edge cases, underlying data structures, and production considerations.
-              </span>
-            </div>
-
-            {/* Response Editor */}
-            <textarea
-              rows={9}
-              placeholder="Type your comprehensive technical response here... Write your explanation, algorithmic approach, and code architecture."
-              value={currentAnswer}
-              onChange={handleAnswer}
-              disabled={isSubmitting}
-              className="session-textarea-modern"
-            />
-
-            {/* Word / Char Counter */}
-            <div className="session-editor-meta">
-              <span>{wordCount} words • {charCount} characters</span>
-              <span style={{ color: wordCount >= 30 ? "var(--success)" : "var(--text-dim)" }}>
-                {wordCount < 30 ? "Aim for detailed technical explanations" : "✓ Substantive response"}
-              </span>
-            </div>
-
-            {/* Navigation Controls */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "28px" }}>
-              <Button
-                variant="outline"
-                size="md"
-                icon={FaArrowLeft}
-                onClick={previousQuestion}
-                disabled={current === 0 || isSubmitting}
+              {/* Pro Tip Callout */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: "10px",
+                  padding: "12px 16px",
+                  background: "rgba(99, 102, 241, 0.08)",
+                  border: "1px solid rgba(99, 102, 241, 0.2)",
+                  borderRadius: "var(--radius-md)",
+                  marginBottom: "20px",
+                  fontSize: "13px",
+                  color: "#c7d2fe",
+                }}
               >
-                Previous
-              </Button>
+                <FaLightbulb style={{ color: "#facc15", marginTop: "2px", flexShrink: 0 }} />
+                <span>
+                  <strong>Tip:</strong> Structure your answer clearly. Explain trade-offs, edge cases, underlying data structures, and production considerations.
+                </span>
+              </div>
 
-              {current === questions.length - 1 ? (
+              {/* Response Editor */}
+              <textarea
+                rows={9}
+                placeholder="Type your comprehensive technical response here... Write your explanation, algorithmic approach, and code architecture."
+                value={currentAnswer}
+                onChange={handleAnswer}
+                disabled={isSubmitting}
+                className="session-textarea-modern"
+              />
+
+              {/* Word / Char Counter */}
+              <div className="session-editor-meta">
+                <span>{wordCount} words • {charCount} characters</span>
+                <span style={{ color: wordCount >= 30 ? "var(--success)" : "var(--text-dim)" }}>
+                  {wordCount < 30 ? "Aim for detailed technical explanations" : "✓ Substantive response"}
+                </span>
+              </div>
+
+              {/* Navigation Controls */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "28px" }}>
                 <Button
-                  variant="success"
+                  variant="outline"
                   size="md"
-                  iconRight={FaCheck}
-                  loading={isSubmitting}
-                  onClick={submitInterview}
+                  icon={FaArrowLeft}
+                  onClick={previousQuestion}
+                  disabled={current === 0 || isSubmitting}
                 >
-                  Submit Interview
+                  Previous
                 </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="md"
-                  iconRight={FaArrowRight}
-                  disabled={isSubmitting}
-                  onClick={nextQuestion}
-                >
-                  Next Question
-                </Button>
-              )}
+
+                {current === questions.length - 1 ? (
+                  <Button
+                    variant="success"
+                    size="md"
+                    iconRight={FaCheck}
+                    loading={isSubmitting}
+                    onClick={submitInterview}
+                  >
+                    Submit Interview
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    iconRight={FaArrowRight}
+                    disabled={isSubmitting}
+                    onClick={nextQuestion}
+                  >
+                    Next Question
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Live Camera Monitoring Cockpit Column */}
+            <div className="session-side-column">
+              <CameraMonitorPanel
+                videoRef={videoRef}
+                cameraActive={cameraActive}
+                faceStatus={faceStatus}
+                faceCount={faceCount}
+                onToggleCamera={toggleCamera}
+              />
             </div>
           </div>
         </div>

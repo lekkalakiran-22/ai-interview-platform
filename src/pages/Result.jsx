@@ -17,6 +17,12 @@ import {
   FaCheckCircle,
   FaArrowRight,
   FaBrain,
+  FaVideo,
+  FaVideoSlash,
+  FaShieldAlt,
+  FaUserCheck,
+  FaUserSlash,
+  FaUsers,
 } from "react-icons/fa";
 
 function Result() {
@@ -62,20 +68,25 @@ function Result() {
     pdf.text(`• Overall Score: ${result.overallScore}/100`, 25, 58);
     pdf.text(`• Technical Score: ${result.technicalScore || result.overallScore}/100`, 25, 66);
     pdf.text(`• Communication Score: ${result.communicationScore || result.overallScore}/100`, 25, 74);
+    if (result.monitoring?.cameraEnabled) {
+      pdf.text(`• Camera Monitoring: Monitored (${result.monitoring.facePresentPercentage}% presence)`, 25, 82);
+    } else {
+      pdf.text(`• Camera Monitoring: Not Monitored`, 25, 82);
+    }
 
     // Strengths
     pdf.setFont(undefined, "bold");
     pdf.setFontSize(14);
-    pdf.text("Key Strengths", 20, 88);
+    pdf.text("Key Strengths", 20, 96);
 
     pdf.setFont(undefined, "normal");
     pdf.setFontSize(11);
     const strengths = result.strengths || [];
     strengths.forEach((item, index) => {
-      pdf.text(`✔  ${item}`, 25, 96 + index * 8);
+      pdf.text(`✔  ${item}`, 25, 104 + index * 8);
     });
 
-    const weaknessStart = 104 + strengths.length * 8;
+    const weaknessStart = 112 + strengths.length * 8;
 
     // Areas to improve
     pdf.setFont(undefined, "bold");
@@ -114,6 +125,13 @@ function Result() {
 
   const strengths = result.strengths || [];
   const weaknesses = result.weaknesses || result.improvements || [];
+
+  const monitoring = result.monitoring;
+  const isMonitored = Boolean(monitoring && monitoring.cameraEnabled);
+  const presencePercent = monitoring?.facePresentPercentage ?? 100;
+  const missingCount = monitoring?.faceMissingCount ?? 0;
+  const multiCount = monitoring?.multipleFaceCount ?? 0;
+  const monitoringEvents = Array.isArray(monitoring?.events) ? monitoring.events : [];
 
   return (
     <>
@@ -302,6 +320,257 @@ function Result() {
           <p style={{ color: "var(--text-secondary)", fontSize: "15px", lineHeight: "1.7", margin: 0, whiteSpace: "pre-line" }}>
             {result.feedback || "Your evaluation has been recorded and synthesized into your skill profile."}
           </p>
+        </section>
+
+        {/* Session Monitoring Telemetry Section */}
+        <section
+          className="result-monitoring-panel"
+          style={{
+            background: "rgba(15, 23, 42, 0.75)",
+            backdropFilter: "blur(16px)",
+            border: "1px solid var(--border-subtle)",
+            borderRadius: "var(--radius-xl)",
+            padding: "28px 32px",
+            marginBottom: "28px",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "20px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div
+                style={{
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "var(--radius-md)",
+                  background: isMonitored ? "rgba(16, 185, 129, 0.15)" : "rgba(255, 255, 255, 0.05)",
+                  color: isMonitored ? "#34d399" : "var(--text-muted)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "15px",
+                }}
+              >
+                {isMonitored ? <FaVideo /> : <FaVideoSlash />}
+              </div>
+              <div>
+                <h2 style={{ fontSize: "17px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
+                  Interview Session Monitoring
+                </h2>
+                <div style={{ fontSize: "12px", color: "var(--text-dim)", marginTop: "2px" }}>
+                  Observation metrics captured locally during your session
+                </div>
+              </div>
+            </div>
+
+            <Badge variant={isMonitored ? "success" : "secondary"} size="sm" dot={isMonitored}>
+              {isMonitored ? "Camera Monitored" : "Not Monitored"}
+            </Badge>
+          </div>
+
+          {isMonitored ? (
+            <>
+              {/* Telemetry Metrics Grid */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+                  gap: "16px",
+                  marginBottom: "20px",
+                }}
+              >
+                <div
+                  style={{
+                    background: "rgba(255, 255, 255, 0.02)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: "16px 20px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "40px",
+                      height: "40px",
+                      borderRadius: "var(--radius-md)",
+                      background: "rgba(16, 185, 129, 0.15)",
+                      color: "#34d399",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "18px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <FaUserCheck />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: "22px", fontWeight: "700", color: "var(--text-primary)" }}>
+                      {presencePercent}%
+                    </div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: "500" }}>
+                      Face Presence
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    background: "rgba(255, 255, 255, 0.02)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: "16px 20px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "40px",
+                      height: "40px",
+                      borderRadius: "var(--radius-md)",
+                      background: missingCount > 0 ? "rgba(245, 158, 11, 0.15)" : "rgba(255, 255, 255, 0.05)",
+                      color: missingCount > 0 ? "#fbbf24" : "var(--text-dim)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "18px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <FaUserSlash />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: "22px", fontWeight: "700", color: "var(--text-primary)" }}>
+                      {missingCount}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: "500" }}>
+                      Face Missing Events
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    background: "rgba(255, 255, 255, 0.02)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: "16px 20px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "40px",
+                      height: "40px",
+                      borderRadius: "var(--radius-md)",
+                      background: multiCount > 0 ? "rgba(249, 115, 22, 0.15)" : "rgba(255, 255, 255, 0.05)",
+                      color: multiCount > 0 ? "#fb923c" : "var(--text-dim)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "18px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <FaUsers />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: "22px", fontWeight: "700", color: "var(--text-primary)" }}>
+                      {multiCount}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: "500" }}>
+                      Multiple Face Events
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Event Timeline */}
+              {monitoringEvents.length > 0 && (
+                <div
+                  style={{
+                    background: "rgba(11, 17, 32, 0.6)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: "16px 20px",
+                  }}
+                >
+                  <div style={{ fontSize: "13px", fontWeight: "600", color: "var(--text-secondary)", marginBottom: "12px" }}>
+                    Chronological Observation Log
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "200px", overflowY: "auto" }}>
+                    {monitoringEvents.map((evt, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "12px",
+                          padding: "8px 12px",
+                          background: "rgba(255, 255, 255, 0.02)",
+                          borderRadius: "var(--radius-md)",
+                          fontSize: "12px",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                          <span style={{ color: "var(--text-dim)", fontFamily: "monospace", fontSize: "11px" }}>
+                            {evt.timestamp ? new Date(evt.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : `--:--:--`}
+                          </span>
+                          <span style={{ color: "var(--text-secondary)" }}>
+                            {evt.note || evt.type}
+                          </span>
+                        </div>
+                        <Badge
+                          variant={
+                            evt.type === "FACE_DETECTED"
+                              ? "success"
+                              : evt.type === "FACE_NOT_DETECTED"
+                              ? "warning"
+                              : evt.type === "MULTIPLE_FACES"
+                              ? "danger"
+                              : "secondary"
+                          }
+                          size="sm"
+                        >
+                          {evt.type === "FACE_DETECTED"
+                            ? "Face Present"
+                            : evt.type === "FACE_NOT_DETECTED"
+                            ? "Face Missing"
+                            : evt.type === "MULTIPLE_FACES"
+                            ? "Multiple Faces"
+                            : evt.type}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                padding: "16px 20px",
+                background: "rgba(255, 255, 255, 0.02)",
+                border: "1px solid var(--border-subtle)",
+                borderRadius: "var(--radius-lg)",
+                color: "var(--text-muted)",
+                fontSize: "13px",
+              }}
+            >
+              <FaShieldAlt style={{ color: "var(--text-dim)", fontSize: "18px", flexShrink: 0 }} />
+              <div>
+                Camera monitoring was not enabled for this interview session. Camera monitoring is optional and does not affect candidate scores or evaluation criteria.
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Bottom Action Controls */}

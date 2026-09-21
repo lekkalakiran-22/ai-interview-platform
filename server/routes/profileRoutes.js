@@ -5,10 +5,12 @@ const protect = require("../middleware/authMiddleware");
 const upload = require("../middleware/upload");
 
 const {
+  getProfile,
   updateProfile,
   uploadProfileImage,
 } = require("../controllers/profileController");
 
+router.get("/", protect, getProfile);
 router.put("/", protect, updateProfile);
 
 router.post(

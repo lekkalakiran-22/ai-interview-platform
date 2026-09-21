@@ -85,6 +85,44 @@ const interviewSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    monitoring: {
+      cameraEnabled: {
+        type: Boolean,
+        default: false,
+      },
+      facePresentPercentage: {
+        type: Number,
+        default: 100,
+      },
+      faceMissingCount: {
+        type: Number,
+        default: 0,
+      },
+      multipleFaceCount: {
+        type: Number,
+        default: 0,
+      },
+      events: [
+        {
+          type: {
+            type: String,
+          },
+          timestamp: {
+            type: Date,
+            default: Date.now,
+          },
+          duration: {
+            type: Number,
+            default: 0,
+          },
+          note: {
+            type: String,
+            default: "",
+          },
+        },
+      ],
+    },
   },
   {
     timestamps: true,

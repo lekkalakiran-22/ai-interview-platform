@@ -27,15 +27,19 @@ function Navbar() {
   useEffect(() => {
     let isMounted = true;
 
-    API.get("/dashboard")
-      .then((res) => {
-        if (isMounted && res.data?.user) {
-          setUser(res.data.user);
-        }
-      })
-      .catch((err) => {
-        console.error("Navbar User Load Error:", err.message);
-      });
+    const fetchUser = () => {
+      API.get("/dashboard")
+        .then((res) => {
+          if (isMounted && res.data?.user) {
+            setUser(res.data.user);
+          }
+        })
+        .catch((err) => {
+          console.error("Navbar User Load Error:", err.message);
+        });
+    };
+
+    fetchUser();
 
     const close = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -43,13 +47,48 @@ function Navbar() {
       }
     };
 
+    const handleResize = () => {
+      if (window.innerWidth > 860) {
+        setMobileMenu(false);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        setMobileMenu(false);
+      }
+    };
+
+    const handleUserUpdated = () => {
+      fetchUser();
+    };
+
     document.addEventListener("click", close);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("userUpdated", handleUserUpdated);
 
     return () => {
       isMounted = false;
       document.removeEventListener("click", close);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("userUpdated", handleUserUpdated);
     };
   }, []);
+
+  // Lock body scroll when mobile menu is open
+  useEffect(() => {
+    if (mobileMenu) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenu]);
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -60,6 +99,7 @@ function Navbar() {
   const handleNav = (path) => {
     navigate(path);
     setMobileMenu(false);
+    setOpen(false);
   };
 
   const isInterviewActive =
@@ -68,7 +108,8 @@ function Navbar() {
     location.pathname === "/result";
 
   return (
-    <nav className="navbar-modern">
+    <>
+      <nav className="navbar-modern">
       {/* Brand / Logo */}
       <div className="nav-brand" onClick={() => handleNav("/dashboard")}>
         <div className="nav-brand-icon">
@@ -186,64 +227,92 @@ function Navbar() {
           {mobileMenu ? <FaTimes /> : <FaBars />}
         </button>
       </div>
-
-      {/* Mobile Drawer */}
-      {mobileMenu && (
-        <div className="mobile-drawer animate-fade-in">
-          <button
-            className={`nav-item-btn ${location.pathname === "/dashboard" ? "active" : ""}`}
-            onClick={() => handleNav("/dashboard")}
-          >
-            <FaChartLine style={{ fontSize: "16px" }} />
-            <span>Dashboard</span>
-          </button>
-
-          <button
-            className={`nav-item-btn ${isInterviewActive ? "active" : ""}`}
-            onClick={() => handleNav("/interview")}
-          >
-            <FaTerminal style={{ fontSize: "16px" }} />
-            <span>Interview</span>
-          </button>
-
-          <button
-            className={`nav-item-btn ${location.pathname === "/history" ? "active" : ""}`}
-            onClick={() => handleNav("/history")}
-          >
-            <FaHistory style={{ fontSize: "16px" }} />
-            <span>History</span>
-          </button>
-
-          <button
-            className={`nav-item-btn ${location.pathname === "/resume" ? "active" : ""}`}
-            onClick={() => handleNav("/resume")}
-          >
-            <FaFileAlt style={{ fontSize: "16px" }} />
-            <span>Resume Analyzer</span>
-          </button>
-
-          <button
-            className={`nav-item-btn ${location.pathname === "/profile" ? "active" : ""}`}
-            onClick={() => handleNav("/profile")}
-          >
-            <FaUserCircle style={{ fontSize: "16px" }} />
-            <span>Profile</span>
-          </button>
-
-          <div style={{ marginTop: "auto", paddingTop: "16px", borderTop: "1px solid var(--border-subtle)" }}>
-            <button
-              className="nav-item-btn"
-              style={{ color: "var(--danger)", width: "100%" }}
-              onClick={logout}
-            >
-              <FaSignOutAlt style={{ fontSize: "16px" }} />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </div>
-      )}
     </nav>
-  );
+
+    {/* Mobile Drawer Backdrop (rendered outside navbar-modern to escape backdrop-filter containing block) */}
+    {mobileMenu && (
+      <div
+        className="mobile-drawer-backdrop"
+        onClick={() => setMobileMenu(false)}
+        aria-hidden="true"
+      />
+    )}
+
+    {/* Mobile Off-Canvas Drawer */}
+    <aside
+      className={`mobile-drawer ${mobileMenu ? "open" : ""}`}
+      aria-label="Mobile Navigation"
+    >
+      <div className="mobile-drawer-header">
+        <div className="nav-brand" onClick={() => handleNav("/dashboard")}>
+          <div className="nav-brand-icon">
+            <FaBrain />
+          </div>
+          <span className="nav-brand-title">PrepAI</span>
+        </div>
+        <button
+          className="mobile-drawer-close-btn"
+          onClick={() => setMobileMenu(false)}
+          aria-label="Close Navigation Menu"
+        >
+          <FaTimes />
+        </button>
+      </div>
+
+      <div className="mobile-drawer-links">
+        <button
+          className={`nav-item-btn ${location.pathname === "/dashboard" ? "active" : ""}`}
+          onClick={() => handleNav("/dashboard")}
+        >
+          <FaChartLine style={{ fontSize: "16px" }} />
+          <span>Dashboard</span>
+        </button>
+
+        <button
+          className={`nav-item-btn ${isInterviewActive ? "active" : ""}`}
+          onClick={() => handleNav("/interview")}
+        >
+          <FaTerminal style={{ fontSize: "16px" }} />
+          <span>Interview</span>
+        </button>
+
+        <button
+          className={`nav-item-btn ${location.pathname === "/history" ? "active" : ""}`}
+          onClick={() => handleNav("/history")}
+        >
+          <FaHistory style={{ fontSize: "16px" }} />
+          <span>History</span>
+        </button>
+
+        <button
+          className={`nav-item-btn ${location.pathname === "/resume" ? "active" : ""}`}
+          onClick={() => handleNav("/resume")}
+        >
+          <FaFileAlt style={{ fontSize: "16px" }} />
+          <span>Resume Analyzer</span>
+        </button>
+
+        <button
+          className={`nav-item-btn ${location.pathname === "/profile" ? "active" : ""}`}
+          onClick={() => handleNav("/profile")}
+        >
+          <FaUserCircle style={{ fontSize: "16px" }} />
+          <span>Profile</span>
+        </button>
+      </div>
+
+      <div className="mobile-drawer-footer">
+        <button
+          className="nav-item-btn danger"
+          onClick={logout}
+        >
+          <FaSignOutAlt style={{ fontSize: "16px" }} />
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+  </>
+);
 }
 
 export default Navbar;
