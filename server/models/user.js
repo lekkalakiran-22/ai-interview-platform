@@ -30,6 +30,11 @@ isAdmin: {
   default: false,
 },
 
+isDemo: {
+  type: Boolean,
+  default: false,
+},
+
 isBlocked: {
   type: Boolean,
   default: false,

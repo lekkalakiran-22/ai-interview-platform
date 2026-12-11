@@ -11,7 +11,7 @@ function AdminNavbar({ setShowSidebar }) {
 
   return (
     <header className="admin-navbar">
-      <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
         <button
           className="menu-btn"
           onClick={() => setShowSidebar(true)}
@@ -20,18 +20,18 @@ function AdminNavbar({ setShowSidebar }) {
           <FaBars />
         </button>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "14px", fontWeight: "600", color: "#f8fafc" }}>
+        <div className="admin-navbar-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+          <span style={{ fontSize: "14px", fontWeight: "600", color: "#f8fafc", whiteSpace: "nowrap" }}>
             Admin Portal
           </span>
-          <span style={{ fontSize: "12px", color: "var(--text-dim)" }}>/</span>
-          <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>
+          <span className="admin-navbar-crumb-sub" style={{ fontSize: "12px", color: "var(--text-dim)" }}>/</span>
+          <span className="admin-navbar-crumb-sub" style={{ fontSize: "13px", color: "var(--text-muted)" }}>
             Overview
           </span>
         </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
         <div
           style={{
             display: "inline-flex",
@@ -41,6 +41,7 @@ function AdminNavbar({ setShowSidebar }) {
             background: "rgba(139, 92, 246, 0.12)",
             border: "1px solid rgba(139, 92, 246, 0.25)",
             borderRadius: "var(--radius-full)",
+            maxWidth: "100%",
           }}
         >
           <div
@@ -54,11 +55,12 @@ function AdminNavbar({ setShowSidebar }) {
               alignItems: "center",
               justifyContent: "center",
               fontSize: "11px",
+              flexShrink: 0,
             }}
           >
             <FaShieldAlt />
           </div>
-          <span style={{ fontSize: "13px", fontWeight: "600", color: "#f8fafc" }}>
+          <span className="admin-navbar-user" style={{ fontSize: "13px", fontWeight: "600", color: "#f8fafc" }}>
             {admin?.name || "Administrator"}
           </span>
         </div>

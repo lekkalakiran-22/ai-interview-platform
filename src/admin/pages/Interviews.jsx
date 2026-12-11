@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
 import { FaSearch, FaEye, FaTrash, FaUserTie, FaExclamationTriangle } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
@@ -23,8 +23,9 @@ function Interviews() {
       const res = await AdminAPI.get("/admin/interviews");
       setInterviews(res.data.interviews || []);
     } catch (err) {
-      console.error("Fetch Interviews Error:", err.message);
-      toast.error("Failed to load interviews");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to load interviews"));
+      }
     }
   };
 
@@ -38,9 +39,8 @@ function Interviews() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Fetch Interviews Error:", err.message);
-          toast.error("Failed to load interviews");
+        if (!ignore && !err?.isAuthRedirect) {
+          toast.error(getAdminErrorMessage(err, "Failed to load interviews"));
         }
       })
       .finally(() => {
@@ -55,7 +55,7 @@ function Interviews() {
   }, []);
 
   const confirmDelete = async () => {
-    if (!interviewToDelete) return;
+    if (!interviewToDelete || deleting) return;
     try {
       setDeleting(true);
       await AdminAPI.delete(`/admin/interviews/${interviewToDelete._id}`);
@@ -63,8 +63,9 @@ function Interviews() {
       setInterviewToDelete(null);
       reloadInterviews();
     } catch (err) {
-      console.error("Delete Interview Error:", err.message);
-      toast.error(err.response?.data?.message || "Failed to delete interview");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to delete interview"));
+      }
     } finally {
       setDeleting(false);
     }

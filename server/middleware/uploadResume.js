@@ -1,6 +1,11 @@
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const {
+  RESUME_FILE_RULES,
+  generateSafeFilename,
+  validateFileFilter,
+} = require("../utils/fileValidation");
 
 const uploadPath = path.join(__dirname, "../uploads/resumes");
 
@@ -16,31 +21,28 @@ const storage = multer.diskStorage({
   },
 
   filename(req, file, cb) {
-    cb(
-      null,
-      Date.now() +
-        path.extname(file.originalname)
-    );
+    cb(null, generateSafeFilename(file.originalname, RESUME_FILE_RULES, ".pdf"));
   },
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowed = [
-    "application/pdf",
+  const result = validateFileFilter(
+    file,
+    RESUME_FILE_RULES,
+    "Only PDF, DOC, and DOCX files are allowed."
+  );
 
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-
-    "application/msword",
-  ];
-
-  if (allowed.includes(file.mimetype)) {
+  if (result.valid) {
     cb(null, true);
   } else {
-    cb(new Error("Only PDF/DOC files allowed"));
+    cb(result.error);
   }
 };
 
 module.exports = multer({
   storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB max
+  },
   fileFilter,
 });

@@ -5,7 +5,7 @@ const adminOnly = async (req, res, next) => {
   try {
     // If req.user is already attached by authMiddleware
     if (req.user) {
-      if (!req.user.isAdmin) {
+      if (!req.user.isAdmin || req.user.isDemo) {
         return res.status(403).json({
           success: false,
           message: "Access denied. Admin privileges required.",
@@ -30,7 +30,7 @@ const adminOnly = async (req, res, next) => {
         });
       }
 
-      if (!user.isAdmin) {
+      if (!user.isAdmin || user.isDemo) {
         return res.status(403).json({
           success: false,
           message: "Access denied. Admin privileges required.",

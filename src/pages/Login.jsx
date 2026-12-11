@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import API from "../api/axios";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import API, { getApiErrorMessage } from "../api/axios";
+import { useAuth } from "../context/useAuth";
 import toast, { Toaster } from "react-hot-toast";
-import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaBrain, FaShieldAlt } from "react-icons/fa";
+import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaBrain, FaShieldAlt, FaRocket } from "react-icons/fa";
 import Button from "../components/ui/Button";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Login() {
   const [formData, setFormData] = useState({
@@ -12,9 +15,19 @@ function Login() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [formError, setFormError] = useState("");
   const navigate = useNavigate();
+  const { isAuthenticated, isCheckingAuth, loginWithSession } = useAuth();
+
+  if (!isCheckingAuth && isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  const isBusy = loading || demoLoading;
 
   const handleChange = (e) => {
+    if (formError) setFormError("");
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
@@ -23,23 +36,70 @@ function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isBusy) return;
+
+    const email = formData.email.trim().toLowerCase();
+    const password = formData.password;
+
+    if (!email || !EMAIL_REGEX.test(email)) {
+      const msg = "Please enter a valid email address.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!password) {
+      const msg = "Please enter your password.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
 
     try {
       setLoading(true);
-      const { data } = await API.post("/auth/login", formData);
+      setFormError("");
+      const { data } = await API.post("/auth/login", { email, password });
 
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
+      if (!data?.token || !data?.user) {
+        throw new Error("Invalid authentication response from server.");
+      }
 
-      toast.success("Login Successful! Redirecting...");
-
-      setTimeout(() => {
-        navigate("/dashboard");
-      }, 800);
+      loginWithSession(data.token, data.user);
+      toast.success("Login Successful!");
+      navigate("/dashboard", { replace: true });
     } catch (error) {
-      toast.error(error.response?.data?.message || "Login Failed");
+      const msg = getApiErrorMessage(error, "Sign in failed. Please try again.");
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    if (isBusy) return;
+
+    try {
+      setDemoLoading(true);
+      setFormError("");
+      const { data } = await API.post("/auth/demo");
+
+      if (!data?.token || !data?.user) {
+        throw new Error("Invalid demo session response from server.");
+      }
+
+      loginWithSession(data.token, data.user);
+      toast.success("Demo session started!");
+      navigate("/dashboard", { replace: true });
+    } catch (error) {
+      const msg = getApiErrorMessage(
+        error,
+        "Unable to start demo session. Please try again."
+      );
+      setFormError(msg);
+      toast.error(msg);
+    } finally {
+      setDemoLoading(false);
     }
   };
 
@@ -72,7 +132,7 @@ function Login() {
                   value={formData.email}
                   onChange={handleChange}
                   required
-                  disabled={loading}
+                  disabled={isBusy}
                   className="ui-input auth-input-with-left-icon"
                 />
               </div>
@@ -94,7 +154,7 @@ function Login() {
                   value={formData.password}
                   onChange={handleChange}
                   required
-                  disabled={loading}
+                  disabled={isBusy}
                   className="ui-input auth-input-with-left-icon auth-input-with-right-icon"
                 />
                 <button
@@ -108,15 +168,63 @@ function Login() {
               </div>
             </div>
 
+            {formError && (
+              <div
+                role="alert"
+                style={{
+                  marginTop: "6px",
+                  marginBottom: "6px",
+                  padding: "10px 12px",
+                  borderRadius: "var(--radius-md)",
+                  background: "var(--danger-bg)",
+                  border: "1px solid var(--danger-border)",
+                  color: "#fca5a5",
+                  fontSize: "13px",
+                  lineHeight: 1.4,
+                }}
+              >
+                {formError}
+              </div>
+            )}
+
             <Button
               type="submit"
               variant="primary"
               size="lg"
               loading={loading}
+              disabled={demoLoading}
               style={{ width: "100%", marginTop: "10px" }}
               iconRight={FaArrowRight}
             >
-              Sign In
+              {loading ? "Signing In..." : "Sign In"}
+            </Button>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                margin: "16px 0",
+                color: "var(--text-dim)",
+                fontSize: "12px",
+              }}
+            >
+              <div style={{ flex: 1, height: "1px", background: "var(--border-subtle)" }} />
+              <span>OR</span>
+              <div style={{ flex: 1, height: "1px", background: "var(--border-subtle)" }} />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              loading={demoLoading}
+              disabled={loading}
+              onClick={handleDemoLogin}
+              style={{ width: "100%" }}
+              icon={FaRocket}
+            >
+              {demoLoading ? "Starting Demo Session..." : "Try Demo"}
             </Button>
 
             <div className="auth-footer">

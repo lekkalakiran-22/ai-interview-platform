@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
 import { FaEye, FaTrash, FaSearch, FaFileAlt, FaExclamationTriangle } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
@@ -23,8 +23,9 @@ function ResumeReports() {
       const res = await AdminAPI.get("/admin/resumes");
       setReports(res.data.resumes || []);
     } catch (err) {
-      console.error("Fetch Resumes Error:", err.message);
-      toast.error("Failed to load resume reports");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to load resume reports"));
+      }
     }
   };
 
@@ -38,9 +39,8 @@ function ResumeReports() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Fetch Resumes Error:", err.message);
-          toast.error("Failed to load resume reports");
+        if (!ignore && !err?.isAuthRedirect) {
+          toast.error(getAdminErrorMessage(err, "Failed to load resume reports"));
         }
       })
       .finally(() => {
@@ -55,7 +55,7 @@ function ResumeReports() {
   }, []);
 
   const confirmDelete = async () => {
-    if (!reportToDelete) return;
+    if (!reportToDelete || deleting) return;
     try {
       setDeleting(true);
       await AdminAPI.delete(`/admin/resumes/${reportToDelete._id}`);
@@ -63,8 +63,11 @@ function ResumeReports() {
       setReportToDelete(null);
       reloadReports();
     } catch (err) {
-      console.error("Delete Resume Error:", err.message);
-      toast.error(err.response?.data?.message || "Failed to delete resume report");
+      if (!err?.isAuthRedirect) {
+        toast.error(
+          getAdminErrorMessage(err, "Failed to delete resume report")
+        );
+      }
     } finally {
       setDeleting(false);
     }

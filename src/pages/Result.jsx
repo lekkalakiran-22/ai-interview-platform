@@ -25,17 +25,12 @@ import {
   FaUsers,
 } from "react-icons/fa";
 
+import { useAuth } from "../context/useAuth";
+
 function Result() {
   const { result, role } = useInterview();
+  const { user } = useAuth();
   const navigate = useNavigate();
-
-  let user = null;
-  try {
-    const raw = localStorage.getItem("user");
-    if (raw) user = JSON.parse(raw);
-  } catch {
-    user = null;
-  }
 
   const downloadReport = () => {
     if (!result) return;

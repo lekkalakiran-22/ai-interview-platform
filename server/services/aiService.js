@@ -1,15 +1,122 @@
 const Groq = require("groq-sdk");
+const {
+  SYSTEM_PROMPTS,
+  buildQuestionGenerationPrompt,
+  buildInterviewEvaluationPrompt,
+  buildResumeAnalysisPrompt,
+  buildSingleAnswerEvaluationPrompt,
+} = require("./groqPrompts");
+
+function createAIError(message, statusCode = 502) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+}
+
+function handleGroqError(err, fallbackMessage) {
+  console.error("Groq AI Service Error:", err.message);
+
+  if (err.statusCode) {
+    throw err;
+  }
+
+  const status = err.status;
+  const msg = (err.message || "").toLowerCase();
+  const code = err.code || err.cause?.code || "";
+
+  if (status === 401 || msg.includes("api key") || msg.includes("not configured")) {
+    throw createAIError(
+      "AI service is currently unavailable due to server configuration.",
+      503
+    );
+  }
+
+  if (status === 429 || msg.includes("rate limit") || msg.includes("quota")) {
+    throw createAIError(
+      "AI service rate limit exceeded. Please wait a moment and try again.",
+      429
+    );
+  }
+
+  if (
+    status === 408 ||
+    status === 504 ||
+    code === "ETIMEDOUT" ||
+    code === "ECONNABORTED" ||
+    msg.includes("timeout")
+  ) {
+    throw createAIError("AI service request timed out. Please try again.", 504);
+  }
+
+  if (
+    code === "ENOTFOUND" ||
+    code === "ECONNREFUSED" ||
+    code === "ECONNRESET" ||
+    msg.includes("connection") ||
+    msg.includes("fetch failed") ||
+    msg.includes("network")
+  ) {
+    throw createAIError(
+      "Unable to reach the AI service due to a network error. Please try again.",
+      503
+    );
+  }
+
+  if (status >= 500) {
+    throw createAIError(
+      "AI service is temporarily unavailable. Please try again shortly.",
+      503
+    );
+  }
+
+  throw createAIError(
+    fallbackMessage || err.message || "AI processing failed. Please try again.",
+    502
+  );
+}
 
 function getGroqClient() {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    throw new Error("GROQ_API_KEY is not configured on the server");
+    throw createAIError("AI service is not configured on the server.", 503);
   }
   return new Groq({ apiKey });
 }
 
 function getModel() {
   return process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+}
+
+/**
+ * Invokes Groq chat completion with strict JSON response_format enforcement
+ * and returns the parsed JSON object.
+ */
+async function requestStrictJSON({
+  systemPrompt,
+  userPrompt,
+  temperature = 0.3,
+  maxTokens,
+}) {
+  const groq = getGroqClient();
+  const model = getModel();
+
+  const requestConfig = {
+    model,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+    temperature,
+    response_format: { type: "json_object" },
+  };
+
+  if (typeof maxTokens === "number") {
+    requestConfig.max_tokens = maxTokens;
+  }
+
+  const completion = await groq.chat.completions.create(requestConfig);
+  const raw = completion.choices?.[0]?.message?.content;
+  return extractAndParseJSON(raw);
 }
 
 /**
@@ -22,17 +129,13 @@ function extractAndParseJSON(rawContent) {
   }
 
   let text = rawContent.trim();
-
-  // Strip markdown code fences if present
   text = text.replace(/^```(?:json)?\s*/i, "");
   text = text.replace(/\s*```$/i, "");
   text = text.trim();
 
-  // Try direct parse first
   try {
     return JSON.parse(text);
   } catch (err) {
-    // If direct parse fails, attempt to locate outermost {} or []
     const firstBrace = text.indexOf("{");
     const firstBracket = text.indexOf("[");
 
@@ -60,6 +163,36 @@ function extractAndParseJSON(rawContent) {
   }
 }
 
+function sanitizeQuestionList(parsed) {
+  let rawList = [];
+  if (Array.isArray(parsed)) {
+    rawList = parsed;
+  } else if (parsed && Array.isArray(parsed.questions)) {
+    rawList = parsed.questions;
+  } else if (parsed && typeof parsed === "object") {
+    const arrayVal = Object.values(parsed).find((v) => Array.isArray(v));
+    rawList = arrayVal || [];
+  }
+
+  return rawList
+    .map((item, idx) => {
+      if (typeof item === "string") {
+        return { id: idx + 1, question: item.trim() };
+      }
+      if (item && typeof item.question === "string") {
+        return { id: item.id || idx + 1, question: item.question.trim() };
+      }
+      return null;
+    })
+    .filter((q) => q && q.question.length > 5);
+}
+
+function clampScore(val, fallback) {
+  const num = Number(val);
+  if (Number.isNaN(num)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(num)));
+}
+
 /**
  * Generates technical interview questions for a given role, difficulty, and count.
  */
@@ -74,86 +207,74 @@ async function generateQuestions(roleOrOpts, difficultyArg = "Medium", countArg 
     count = roleOrOpts.count || roleOrOpts.questions || countArg;
   }
   role = typeof role === "string" ? role.trim() : "Software Engineer";
+  difficulty = ["Easy", "Medium", "Hard"].includes(difficulty) ? difficulty : "Medium";
 
-  const groq = getGroqClient();
-  const model = getModel();
-  const questionCount = Math.max(3, Math.min(30, parseInt(count, 10) || 5));
-
-  const prompt = `You are a Principal Software Engineering Interviewer.
-Generate exactly ${questionCount} distinct, high-quality interview questions for a "${role}" position at "${difficulty}" difficulty level.
-
-Guidelines:
-- Questions must be directly relevant to ${role} (core concepts, practical scenarios, system design, and best practices).
-- Calibrate depth strictly for ${difficulty} difficulty (e.g. Easy = fundamental concepts & syntax, Medium = architecture, trade-offs & debugging, Hard = distributed systems, edge cases, deep internals).
-- Do not repeat questions.
-- Every question must be clear, professional, and unambiguous.
-
-Return ONLY a JSON object with this EXACT structure:
-{
-  "questions": [
-    {
-      "id": 1,
-      "question": "Clear and detailed technical question here"
-    }
-  ]
-}`;
+  const questionCount = [5, 10, 15, 20].includes(Number(count))
+    ? Number(count)
+    : Math.max(5, Math.min(20, parseInt(count, 10) || 5));
 
   try {
-    const completion = await groq.chat.completions.create({
-      model,
-      messages: [
-        {
-          role: "system",
-          content: "You are a professional technical interviewer who only outputs valid JSON.",
-        },
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
+    const parsed = await requestStrictJSON({
+      systemPrompt: SYSTEM_PROMPTS.questionGeneration,
+      userPrompt: buildQuestionGenerationPrompt({
+        role,
+        difficulty,
+        requestedCount: questionCount,
+      }),
       temperature: 0.6,
-      response_format: { type: "json_object" },
+      maxTokens: 4096,
     });
 
-    const raw = completion.choices?.[0]?.message?.content;
-    const parsed = extractAndParseJSON(raw);
+    const seen = new Set();
+    const collected = [];
 
-    let rawList = [];
-    if (Array.isArray(parsed)) {
-      rawList = parsed;
-    } else if (parsed && Array.isArray(parsed.questions)) {
-      rawList = parsed.questions;
-    } else if (parsed && typeof parsed === "object") {
-      const arrayVal = Object.values(parsed).find((v) => Array.isArray(v));
-      rawList = arrayVal || [];
+    for (const item of sanitizeQuestionList(parsed)) {
+      const key = item.question.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        collected.push(item);
+      }
     }
 
-    const sanitized = rawList
-      .map((item, idx) => {
-        if (typeof item === "string") {
-          return { id: idx + 1, question: item.trim() };
-        }
-        if (item && typeof item.question === "string") {
-          return { id: item.id || idx + 1, question: item.question.trim() };
-        }
-        return null;
-      })
-      .filter((q) => q && q.question.length > 5);
+    // If Groq returned fewer than requested, perform one targeted top-up request for remaining items
+    if (collected.length > 0 && collected.length < questionCount) {
+      const remaining = questionCount - collected.length;
+      const topUpParsed = await requestStrictJSON({
+        systemPrompt: SYSTEM_PROMPTS.questionGeneration,
+        userPrompt: buildQuestionGenerationPrompt({
+          role,
+          difficulty,
+          requestedCount: remaining,
+          existingQuestions: collected,
+        }),
+        temperature: 0.6,
+        maxTokens: 2048,
+      });
 
-    if (sanitized.length === 0) {
-      throw new Error("AI did not produce valid questions. Please try again.");
+      for (const item of sanitizeQuestionList(topUpParsed)) {
+        if (collected.length >= questionCount) break;
+        const key = item.question.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          collected.push(item);
+        }
+      }
     }
 
-    return sanitized;
+    const finalQuestions = collected
+      .slice(0, questionCount)
+      .map((q, idx) => ({ id: idx + 1, question: q.question }));
+
+    if (finalQuestions.length !== questionCount) {
+      throw createAIError(
+        `AI returned ${finalQuestions.length} of ${questionCount} requested questions. Please try again.`,
+        502
+      );
+    }
+
+    return finalQuestions;
   } catch (err) {
-    console.error("Groq generateQuestions Error:", err.message);
-    if (err.status === 401 || (err.message && err.message.includes("API key"))) {
-      throw new Error("Invalid Groq API credentials. Please check server configuration.");
-    }
-    if (err.status === 429) {
-      throw new Error("Groq API rate limit exceeded. Please wait a moment and retry.");
-    }
-    throw err;
+    handleGroqError(err, "Failed to generate interview questions. Please try again.");
   }
 }
 
@@ -173,76 +294,33 @@ async function evaluateInterviewAnswers(roleOrOpts, difficultyArg = "Medium", an
   role = typeof role === "string" ? role.trim() : "Software Engineer";
   answers = Array.isArray(answers) ? answers : [];
 
-  const groq = getGroqClient();
-  const model = getModel();
-
-  const formattedQA = answers
-    .map((item, idx) => `Question ${idx + 1}: ${item.question || ""}\nAnswer: ${item.answer || "No answer provided"}`)
-    .join("\n\n");
-
-  const prompt = `You are a Senior Staff Software Engineer and Hiring Committee Evaluator.
-Evaluate the following technical interview responses for a "${role}" role (Difficulty: ${difficulty}).
-
-Candidate Q&A:
-${formattedQA}
-
-Evaluation Criteria:
-1. Technical Correctness: Accuracy of facts, concepts, and approaches.
-2. Completeness: Were all facets of the question addressed?
-3. Communication: Clarity, structure, and ability to explain complex technical ideas.
-4. Relevance: Relevance to modern industry best practices for ${role}.
-
-Return ONLY a JSON object with this EXACT structure:
-{
-  "overallScore": 85,
-  "technicalScore": 90,
-  "communicationScore": 80,
-  "strengths": ["Clear explanation of state management", "Good knowledge of async patterns"],
-  "weaknesses": ["Could explain indexing and DB query optimization more thoroughly"],
-  "feedback": "Comprehensive, constructive feedback summarizing strengths, improvement areas, and recommended next steps."
-}`;
-
   try {
-    const completion = await groq.chat.completions.create({
-      model,
-      messages: [
-        {
-          role: "system",
-          content: "You are an objective, expert technical interviewer who provides constructive evaluations strictly in JSON.",
-        },
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
+    const parsed = await requestStrictJSON({
+      systemPrompt: SYSTEM_PROMPTS.interviewEvaluation,
+      userPrompt: buildInterviewEvaluationPrompt({ role, difficulty, answers }),
       temperature: 0.3,
-      response_format: { type: "json_object" },
     });
 
-    const raw = completion.choices?.[0]?.message?.content;
-    const parsed = extractAndParseJSON(raw);
+    const overallScore = clampScore(parsed.overallScore, 70);
+    const technicalScore = clampScore(parsed.technicalScore, overallScore);
+    const communicationScore = clampScore(parsed.communicationScore, overallScore);
 
-    const clamp = (val, def) => {
-      const num = Number(val);
-      if (isNaN(num)) return def;
-      return Math.max(0, Math.min(100, Math.round(num)));
-    };
+    const strengths =
+      Array.isArray(parsed.strengths) && parsed.strengths.length > 0
+        ? parsed.strengths.map(String)
+        : ["Completed all interview questions", "Demonstrated foundational knowledge"];
 
-    const overallScore = clamp(parsed.overallScore, 70);
-    const technicalScore = clamp(parsed.technicalScore, overallScore);
-    const communicationScore = clamp(parsed.communicationScore, overallScore);
+    const weaknesses =
+      Array.isArray(parsed.weaknesses) && parsed.weaknesses.length > 0
+        ? parsed.weaknesses.map(String)
+        : Array.isArray(parsed.improvements) && parsed.improvements.length > 0
+        ? parsed.improvements.map(String)
+        : ["Provide deeper explanations with concrete code examples"];
 
-    const strengths = Array.isArray(parsed.strengths) && parsed.strengths.length > 0
-      ? parsed.strengths.map(String)
-      : ["Completed all interview questions", "Demonstrated foundational knowledge"];
-
-    const weaknesses = Array.isArray(parsed.weaknesses) && parsed.weaknesses.length > 0
-      ? parsed.weaknesses.map(String)
-      : (Array.isArray(parsed.improvements) && parsed.improvements.length > 0 ? parsed.improvements.map(String) : ["Provide deeper explanations with concrete code examples"]);
-
-    const feedback = typeof parsed.feedback === "string" && parsed.feedback.trim()
-      ? parsed.feedback.trim()
-      : `The candidate demonstrated acceptable technical understanding for the ${role} position. Further practice on deeper architectural edge cases is recommended.`;
+    const feedback =
+      typeof parsed.feedback === "string" && parsed.feedback.trim()
+        ? parsed.feedback.trim()
+        : `The candidate demonstrated acceptable technical understanding for the ${role} position. Further practice on deeper architectural edge cases is recommended.`;
 
     return {
       overallScore,
@@ -254,14 +332,7 @@ Return ONLY a JSON object with this EXACT structure:
       feedback,
     };
   } catch (err) {
-    console.error("Groq evaluateInterviewAnswers Error:", err.message);
-    if (err.status === 401 || (err.message && err.message.includes("API key"))) {
-      throw new Error("Invalid Groq API credentials. Please check server configuration.");
-    }
-    if (err.status === 429) {
-      throw new Error("Groq API rate limit exceeded. Please wait a moment and retry.");
-    }
-    throw err;
+    handleGroqError(err, "Failed to evaluate interview answers. Please try again.");
   }
 }
 
@@ -269,66 +340,17 @@ Return ONLY a JSON object with this EXACT structure:
  * Analyzes resume text for ATS scoring and role match.
  */
 async function analyzeResumeText(resumeText) {
-  const groq = getGroqClient();
-  const model = getModel();
-
-  const prompt = `You are an Expert ATS Resume Analyzer and Senior Technical Recruiter.
-Analyze the following resume text.
-
-Resume Content:
-${resumeText.substring(0, 8000)}
-
-Instructions:
-1. Identify the primary job role suited for the candidate.
-2. Calculate an ATS compatibility score (0-100) and role match score (0-100).
-3. Identify technical skills, missing skills for the detected role, strengths, weaknesses, actionable improvements, recommended projects, recommended certifications, and alternative recommended job roles.
-
-Return ONLY a JSON object with this EXACT structure:
-{
-  "detectedRole": "MERN Stack Developer",
-  "atsScore": 82,
-  "roleMatch": 85,
-  "summary": "Professional summary of candidate profile...",
-  "technicalSkills": ["React", "Node.js", "Express", "MongoDB"],
-  "missingSkills": ["TypeScript", "Docker", "CI/CD"],
-  "strengths": ["Strong frontend foundation", "Full-stack project experience"],
-  "weaknesses": ["Lack of automated testing mentioned", "Metrics on impact are missing"],
-  "improvements": ["Add quantifiable impact metrics to project descriptions", "Include unit test tools"],
-  "recommendedProjects": ["Real-time collaborative workspace", "Microservices-based e-commerce platform"],
-  "recommendedCertifications": ["AWS Certified Developer - Associate", "MongoDB Certified Developer"],
-  "recommendedRoles": ["Frontend Developer", "Full Stack Developer", "Backend Developer"]
-}`;
-
   try {
-    const completion = await groq.chat.completions.create({
-      model,
-      messages: [
-        {
-          role: "system",
-          content: "You are an expert ATS resume analyzer who outputs strictly valid JSON.",
-        },
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
+    const result = await requestStrictJSON({
+      systemPrompt: SYSTEM_PROMPTS.resumeAnalysis,
+      userPrompt: buildResumeAnalysisPrompt(resumeText),
       temperature: 0.3,
-      response_format: { type: "json_object" },
     });
-
-    const raw = completion.choices?.[0]?.message?.content;
-    const result = extractAndParseJSON(raw);
-
-    const clamp = (val, def) => {
-      const num = Number(val);
-      if (isNaN(num)) return def;
-      return Math.max(0, Math.min(100, Math.round(num)));
-    };
 
     return {
       detectedRole: result.detectedRole || "Software Developer",
-      atsScore: clamp(result.atsScore, 75),
-      roleMatch: clamp(result.roleMatch, 75),
+      atsScore: clampScore(result.atsScore, 75),
+      roleMatch: clampScore(result.roleMatch, 75),
       summary: result.summary || "Technical professional with software development experience.",
       technicalSkills: Array.isArray(result.technicalSkills) ? result.technicalSkills : [],
       missingSkills: Array.isArray(result.missingSkills) ? result.missingSkills : [],
@@ -336,23 +358,110 @@ Return ONLY a JSON object with this EXACT structure:
       weaknesses: Array.isArray(result.weaknesses) ? result.weaknesses : [],
       improvements: Array.isArray(result.improvements) ? result.improvements : [],
       recommendedProjects: Array.isArray(result.recommendedProjects) ? result.recommendedProjects : [],
-      recommendedCertifications: Array.isArray(result.recommendedCertifications) ? result.recommendedCertifications : [],
+      recommendedCertifications: Array.isArray(result.recommendedCertifications)
+        ? result.recommendedCertifications
+        : [],
       recommendedRoles: Array.isArray(result.recommendedRoles) ? result.recommendedRoles : [],
     };
   } catch (err) {
-    console.error("Groq analyzeResumeText Error:", err.message);
-    if (err.status === 401 || (err.message && err.message.includes("API key"))) {
-      throw new Error("Invalid Groq API credentials. Please check server configuration.");
-    }
-    if (err.status === 429) {
-      throw new Error("Groq API rate limit exceeded. Please wait a moment and retry.");
-    }
-    throw err;
+    handleGroqError(err, "Failed to analyze resume. Please try again.");
+  }
+}
+
+/**
+ * Validates and normalizes Groq's single-answer evaluation JSON strictly.
+ */
+function validateSingleAnswerResult(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw createAIError("AI returned an invalid evaluation payload. Please try again.", 502);
+  }
+
+  const rawScore = parsed.score;
+  const numericScore =
+    typeof rawScore === "number"
+      ? rawScore
+      : typeof rawScore === "string" && rawScore.trim() !== ""
+      ? Number(rawScore)
+      : NaN;
+
+  if (!Number.isFinite(numericScore) || numericScore < 0 || numericScore > 10) {
+    throw createAIError("AI returned an invalid score outside 0-10. Please try again.", 502);
+  }
+
+  const strengths = Array.isArray(parsed.strengths)
+    ? parsed.strengths
+        .filter((item) => typeof item === "string" && item.trim().length > 0)
+        .map((item) => item.trim())
+    : [];
+
+  const improvements = Array.isArray(parsed.improvements)
+    ? parsed.improvements
+        .filter((item) => typeof item === "string" && item.trim().length > 0)
+        .map((item) => item.trim())
+    : [];
+
+  const overallFeedback =
+    typeof parsed.overallFeedback === "string" ? parsed.overallFeedback.trim() : "";
+
+  if (strengths.length === 0 || improvements.length === 0 || overallFeedback.length < 5) {
+    throw createAIError(
+      "AI returned incomplete evaluation feedback fields. Please try again.",
+      502
+    );
+  }
+
+  return {
+    score: Math.round(numericScore * 10) / 10,
+    strengths,
+    improvements,
+    overallFeedback,
+  };
+}
+
+/**
+ * Evaluates a single interview practice answer with strict JSON output validation.
+ */
+async function evaluateSingleAnswer({
+  question,
+  answer,
+  role = "Software Engineer",
+  technology = "",
+  difficulty = "Medium",
+}) {
+  const cleanQuestion = typeof question === "string" ? question.trim() : "";
+  const cleanAnswer = typeof answer === "string" ? answer.trim() : "";
+  const cleanRole = typeof role === "string" && role.trim() ? role.trim() : "Software Engineer";
+  const cleanTech = typeof technology === "string" && technology.trim() ? technology.trim() : cleanRole;
+  const cleanDiff = ["Easy", "Medium", "Hard"].includes(difficulty) ? difficulty : "Medium";
+
+  if (!cleanQuestion || !cleanAnswer) {
+    throw createAIError("Question and answer are required for evaluation.", 400);
+  }
+
+  try {
+    const parsed = await requestStrictJSON({
+      systemPrompt: SYSTEM_PROMPTS.singleAnswerEvaluation,
+      userPrompt: buildSingleAnswerEvaluationPrompt({
+        question: cleanQuestion,
+        answer: cleanAnswer,
+        role: cleanRole,
+        technology: cleanTech,
+        difficulty: cleanDiff,
+      }),
+      temperature: 0.2,
+      maxTokens: 1024,
+    });
+
+    return validateSingleAnswerResult(parsed);
+  } catch (err) {
+    handleGroqError(err, "Failed to evaluate answer. Please try again.");
   }
 }
 
 module.exports = {
   generateQuestions,
   evaluateInterviewAnswers,
+  evaluateSingleAnswer,
+  validateSingleAnswerResult,
   analyzeResumeText,
 };

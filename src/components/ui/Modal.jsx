@@ -44,6 +44,9 @@ function Modal({
           borderRadius: "var(--radius-2xl)",
           width: "100%",
           maxWidth,
+          maxHeight: "calc(100vh - 32px)",
+          display: "flex",
+          flexDirection: "column",
           boxShadow: "var(--shadow-xl)",
           overflow: "hidden",
         }}
@@ -54,11 +57,13 @@ function Modal({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "20px 24px",
+              gap: "12px",
+              padding: "18px 20px",
               borderBottom: "1px solid var(--border-subtle)",
+              flexShrink: 0,
             }}
           >
-            <h3 style={{ fontSize: "18px", color: "#f8fafc", margin: 0 }}>{title}</h3>
+            <h3 style={{ fontSize: "17px", color: "#f8fafc", margin: 0 }}>{title}</h3>
             {onClose && (
               <button
                 onClick={onClose}
@@ -74,6 +79,7 @@ function Modal({
                   padding: "6px",
                   borderRadius: "var(--radius-sm)",
                   transition: "color var(--transition-fast)",
+                  flexShrink: 0,
                 }}
               >
                 <FaTimes />
@@ -81,7 +87,7 @@ function Modal({
             )}
           </div>
         )}
-        <div style={{ padding: "24px" }}>{children}</div>
+        <div style={{ padding: "20px", overflowY: "auto" }}>{children}</div>
       </div>
     </div>
   );

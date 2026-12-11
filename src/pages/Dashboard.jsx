@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import API from "../api/axios";
+import { useCallback, useEffect, useState } from "react";
+import API, { getApiErrorMessage } from "../api/axios";
+import { useAuth } from "../context/useAuth";
 import {
   FaClipboardList,
   FaChartLine,
@@ -16,14 +17,17 @@ import WeeklyActivity from "../components/WeeklyActivity";
 import InterviewStreak from "../components/InterviewStreak";
 import Achievements from "../components/Achievements";
 import Skeleton from "../components/ui/Skeleton";
+import Button from "../components/ui/Button";
 
 function Dashboard() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [recentInterviews, setRecentInterviews] = useState([]);
   const [chartData, setChartData] = useState([]);
   const [skillProgress, setSkillProgress] = useState([]);
   const [weeklyActivity, setWeeklyActivity] = useState([]);
+  const { updateUser } = useAuth();
 
   const [stats, setStats] = useState({
     totalInterviews: 0,
@@ -35,13 +39,16 @@ function Dashboard() {
     streak: 0,
   });
 
-  useEffect(() => {
+  const loadDashboard = useCallback(() => {
     let ignore = false;
 
     API.get("/dashboard")
       .then((res) => {
         if (!ignore && res.data?.success) {
           setUser(res.data.user);
+          if (res.data.user) {
+            updateUser(res.data.user);
+          }
           setStats(res.data.analytics || {
             totalInterviews: 0,
             averageScore: 0,
@@ -58,7 +65,11 @@ function Dashboard() {
         }
       })
       .catch((err) => {
-        console.error("Dashboard Load Error:", err.message);
+        if (!ignore) {
+          setError(
+            getApiErrorMessage(err, "Unable to load dashboard analytics.")
+          );
+        }
       })
       .finally(() => {
         if (!ignore) {
@@ -69,7 +80,17 @@ function Dashboard() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [updateUser]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError("");
+    loadDashboard();
+  };
+
+  useEffect(() => {
+    return loadDashboard();
+  }, [loadDashboard]);
 
   if (loading && !user) {
     return (
@@ -94,6 +115,24 @@ function Dashboard() {
             </div>
           </div>
         </div>
+      </>
+    );
+  }
+
+  if (error && !user) {
+    return (
+      <>
+        <Navbar />
+        <main className="dashboard-page-container animate-fade-in">
+          <div className="dash-card" style={{ textAlign: "center", padding: "48px 24px" }}>
+            <p style={{ color: "var(--danger)", marginBottom: "16px", fontSize: "15px" }}>
+              {error}
+            </p>
+            <Button variant="primary" onClick={handleRetry}>
+              Retry
+            </Button>
+          </div>
+        </main>
       </>
     );
   }

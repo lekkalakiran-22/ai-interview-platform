@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import API from "../api/axios";
+import API, { getApiErrorMessage } from "../api/axios";
 import Navbar from "../components/Navbar";
 import toast, { Toaster } from "react-hot-toast";
 import ScoreGauge from "../components/ui/ScoreGauge";
@@ -32,6 +32,8 @@ function ResumeAnalyzer() {
   };
 
   const handleAnalyze = async () => {
+    if (loading) return;
+
     if (!resume) {
       toast.error("Please select a resume file (PDF, DOC, or DOCX).");
       return;
@@ -47,14 +49,14 @@ function ResumeAnalyzer() {
         headers: {
           "Content-Type": "multipart/form-data",
         },
+        skipWakeupNotice: true,
       });
 
       setAnalysis(res.data.analysis);
       toast.success("Resume analyzed successfully!");
     } catch (err) {
-      console.error("Resume Analysis Error:", err.message);
       toast.error(
-        err.response?.data?.message || "Resume analysis failed. Please try again."
+        getApiErrorMessage(err, "Resume analysis failed. Please try again.")
       );
     } finally {
       setLoading(false);

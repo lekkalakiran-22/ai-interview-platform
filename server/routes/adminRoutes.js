@@ -24,8 +24,16 @@ const {
 } = require("../controllers/adminController");
 const protect = require("../middleware/authMiddleware");
 const adminOnly = require("../middleware/adminMiddleware");
+const { authLimiter } = require("../middleware/rateLimiter");
+const {
+  validateLogin,
+  validateAdminProfileUpdate,
+  validateAdminChangePassword,
+  validateAdminSearch,
+  validateObjectIdParam,
+} = require("../middleware/validators");
 
-router.post("/login", adminLogin);
+router.post("/login", authLimiter, validateLogin, adminLogin);
 router.get(
   "/dashboard",
   protect,
@@ -42,12 +50,14 @@ router.get(
   "/users/search",
   protect,
   adminOnly,
+  validateAdminSearch,
   searchUsers
 );
 router.delete(
   "/users/:id",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   deleteUser
 );
 
@@ -55,6 +65,7 @@ router.put(
   "/users/:id/block",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   blockUser
 );
 
@@ -62,6 +73,7 @@ router.put(
   "/users/:id/unblock",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   unblockUser
 );
 router.get(
@@ -75,6 +87,7 @@ router.get(
   "/interviews/:id",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   getInterviewById
 );
 
@@ -82,6 +95,7 @@ router.delete(
   "/interviews/:id",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   deleteInterview
 );
 router.get(
@@ -95,6 +109,7 @@ router.get(
   "/resumes/:id",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   getResumeById
 );
 
@@ -102,6 +117,7 @@ router.delete(
   "/resumes/:id",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   deleteResume
 );
 router.get(
@@ -114,6 +130,7 @@ router.get(
   "/users/:id",
   protect,
   adminOnly,
+  validateObjectIdParam("id"),
   getUserDetails
 );
 
@@ -128,6 +145,7 @@ router.put(
   "/profile",
   protect,
   adminOnly,
+  validateAdminProfileUpdate,
   updateAdminProfile
 );
 
@@ -135,6 +153,7 @@ router.put(
   "/change-password",
   protect,
   adminOnly,
+  validateAdminChangePassword,
   changePassword
 );
 module.exports = router;

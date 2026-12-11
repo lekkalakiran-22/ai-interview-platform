@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import toast, { Toaster } from "react-hot-toast";
 import { FaShieldAlt, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaArrowLeft } from "react-icons/fa";
 import Button from "../../components/ui/Button";
@@ -15,6 +15,7 @@ function AdminLogin() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
 
     try {
       setLoading(true);
@@ -34,9 +35,8 @@ function AdminLogin() {
         }, 800);
       }
     } catch (err) {
-      console.error("Admin Login Error:", err.message);
       toast.error(
-        err.response?.data?.message || "Admin Login Failed. Check credentials."
+        getAdminErrorMessage(err, "Admin Login Failed. Check credentials.")
       );
     } finally {
       setLoading(false);

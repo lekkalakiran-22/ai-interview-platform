@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
 import {
   FaSearch,
@@ -28,8 +28,9 @@ function Users() {
       const res = await AdminAPI.get("/admin/users");
       setUsers(res.data.users || []);
     } catch (err) {
-      console.error("Fetch Users Error:", err.message);
-      toast.error("Failed to load user list");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to load user list"));
+      }
     }
   };
 
@@ -43,9 +44,8 @@ function Users() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Fetch Users Error:", err.message);
-          toast.error("Failed to load user list");
+        if (!ignore && !err?.isAuthRedirect) {
+          toast.error(getAdminErrorMessage(err, "Failed to load user list"));
         }
       })
       .finally(() => {
@@ -65,8 +65,9 @@ function Users() {
       toast.success("User blocked successfully");
       reloadUsers();
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || "Failed to block user");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to block user"));
+      }
     }
   };
 
@@ -76,13 +77,14 @@ function Users() {
       toast.success("User unblocked successfully");
       reloadUsers();
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || "Failed to unblock user");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to unblock user"));
+      }
     }
   };
 
   const confirmDelete = async () => {
-    if (!userToDelete) return;
+    if (!userToDelete || deleting) return;
 
     try {
       setDeleting(true);
@@ -91,8 +93,9 @@ function Users() {
       setUserToDelete(null);
       reloadUsers();
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || "Failed to delete user");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to delete user"));
+      }
     } finally {
       setDeleting(false);
     }

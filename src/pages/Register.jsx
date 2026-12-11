@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import API from "../api/axios";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import API, { getApiErrorMessage } from "../api/axios";
+import { useAuth } from "../context/useAuth";
 import toast, { Toaster } from "react-hot-toast";
 import { FaUser, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaBrain } from "react-icons/fa";
 import Button from "../components/ui/Button";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Register() {
   const [formData, setFormData] = useState({
@@ -14,9 +17,16 @@ function Register() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState("");
   const navigate = useNavigate();
+  const { isAuthenticated, isCheckingAuth, loginWithSession } = useAuth();
+
+  if (!isCheckingAuth && isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const handleChange = (e) => {
+    if (formError) setFormError("");
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
@@ -50,39 +60,64 @@ function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
 
-    if (formData.password !== formData.confirmPassword) {
-      toast.error("Passwords do not match!");
+    const name = formData.name.trim();
+    const email = formData.email.trim().toLowerCase();
+
+    if (!name || name.length < 2) {
+      const msg = "Full name must be at least 2 characters long.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!email || !EMAIL_REGEX.test(email)) {
+      const msg = "Please enter a valid email address.";
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
 
     if (formData.password.length < 6) {
-      toast.error("Password must be at least 6 characters long.");
+      const msg = "Password must be at least 6 characters long.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      const msg = "Passwords do not match!";
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
 
     try {
       setLoading(true);
+      setFormError("");
       const payload = {
-        name: formData.name.trim(),
-        email: formData.email.trim(),
+        name,
+        email,
         password: formData.password,
       };
 
       const { data } = await API.post("/auth/register", payload);
 
-      localStorage.setItem("token", data.token);
-      if (data.user) {
-        localStorage.setItem("user", JSON.stringify(data.user));
+      if (!data?.token || !data?.user) {
+        throw new Error("Invalid registration response from server.");
       }
 
-      toast.success("Registration Successful! Redirecting...");
-
-      setTimeout(() => {
-        navigate("/dashboard");
-      }, 800);
+      loginWithSession(data.token, data.user);
+      toast.success("Registration Successful!");
+      navigate("/dashboard", { replace: true });
     } catch (error) {
-      toast.error(error.response?.data?.message || "Registration Failed");
+      const msg = getApiErrorMessage(
+        error,
+        "Registration failed. Please try again."
+      );
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -216,6 +251,25 @@ function Register() {
               )}
             </div>
 
+            {formError && (
+              <div
+                role="alert"
+                style={{
+                  marginTop: "6px",
+                  marginBottom: "6px",
+                  padding: "10px 12px",
+                  borderRadius: "var(--radius-md)",
+                  background: "var(--danger-bg)",
+                  border: "1px solid var(--danger-border)",
+                  color: "#fca5a5",
+                  fontSize: "13px",
+                  lineHeight: 1.4,
+                }}
+              >
+                {formError}
+              </div>
+            )}
+
             <Button
               type="submit"
               variant="primary"
@@ -224,7 +278,7 @@ function Register() {
               style={{ width: "100%", marginTop: "10px" }}
               iconRight={FaArrowRight}
             >
-              Create Account
+              {loading ? "Creating Account..." : "Create Account"}
             </Button>
 
             <div className="auth-footer">

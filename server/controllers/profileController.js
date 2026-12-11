@@ -1,32 +1,39 @@
 const path = require("path");
-const fs = require("fs");
 const User = require("../models/user");
+const {
+  verifyFileMagicBytes,
+  safeUnlinkInDir,
+} = require("../utils/fileValidation");
 
-exports.getProfile = async (req, res) => {
+const PROFILE_UPLOAD_DIR = path.join(__dirname, "../uploads/profile");
+
+exports.getProfile = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id).select("-password");
-
-    if (!user) {
+    if (!req.user) {
       return res.status(404).json({
         success: false,
         message: "User not found",
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
-      user,
+      user: req.user,
     });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return next(err);
   }
 };
 
-exports.updateProfile = async (req, res) => {
+exports.updateProfile = async (req, res, next) => {
   try {
+    if (req.user?.isDemo) {
+      return res.status(403).json({
+        success: false,
+        message: "Demo account profile settings are read-only.",
+      });
+    }
+
     const { name } = req.body;
 
     if (!name || typeof name !== "string" || !name.trim()) {
@@ -49,20 +56,28 @@ exports.updateProfile = async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       user,
     });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return next(err);
   }
 };
 
-exports.uploadProfileImage = async (req, res) => {
+exports.uploadProfileImage = async (req, res, next) => {
+  const uploadedFilePath = req.file?.path;
+  let persisted = false;
+
   try {
+    if (req.user?.isDemo) {
+      safeUnlinkInDir(PROFILE_UPLOAD_DIR, uploadedFilePath);
+      return res.status(403).json({
+        success: false,
+        message: "Demo account profile settings are read-only.",
+      });
+    }
+
     if (!req.file) {
       return res.status(400).json({
         success: false,
@@ -70,44 +85,46 @@ exports.uploadProfileImage = async (req, res) => {
       });
     }
 
+    if (!verifyFileMagicBytes(uploadedFilePath, req.file.filename)) {
+      safeUnlinkInDir(PROFILE_UPLOAD_DIR, uploadedFilePath);
+      return res.status(400).json({
+        success: false,
+        message:
+          "Invalid or corrupted image file. Please upload a valid JPG or PNG image.",
+      });
+    }
+
     const user = await User.findById(req.user._id);
 
     if (!user) {
+      safeUnlinkInDir(PROFILE_UPLOAD_DIR, uploadedFilePath);
       return res.status(404).json({
         success: false,
         message: "User not found",
       });
     }
 
-    // Clean up previous avatar if it exists and is different
-    if (user.profileImage && user.profileImage !== req.file.filename) {
-      const oldPath = path.join(__dirname, "../uploads/profile", user.profileImage);
-      if (fs.existsSync(oldPath)) {
-        try {
-          fs.unlinkSync(oldPath);
-        } catch {
-          // Non-critical file cleanup failure
-        }
-      }
-    }
-
+    const previousImage = user.profileImage;
     user.profileImage = req.file.filename;
-
     await user.save();
+    persisted = true;
+
+    // Clean up previous avatar after saving new one cleanly
+    if (previousImage && previousImage !== req.file.filename) {
+      safeUnlinkInDir(PROFILE_UPLOAD_DIR, previousImage);
+    }
 
     const safeUser = await User.findById(req.user._id).select("-password");
 
-    res.json({
+    return res.json({
       success: true,
       image: user.profileImage,
       user: safeUser,
     });
   } catch (err) {
-    console.error("Profile Image Upload Error:", err.message);
-
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    if (!persisted && uploadedFilePath) {
+      safeUnlinkInDir(PROFILE_UPLOAD_DIR, uploadedFilePath);
+    }
+    return next(err);
   }
 };

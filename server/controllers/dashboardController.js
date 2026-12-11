@@ -1,7 +1,6 @@
 const Interview = require("../models/Interview");
-const User = require("../models/user");
 
-exports.getDashboard = async (req, res) => {
+exports.getDashboard = async (req, res, next) => {
   try {
     const interviews = await Interview.find({
       user: req.user._id,
@@ -29,13 +28,7 @@ exports.getDashboard = async (req, res) => {
         ? interviews[interviews.length - 1]
         : null;
 
-    const user = await User.findById(req.user._id).select("-password");
-
-    const recentInterviews = await Interview.find({
-      user: req.user._id,
-    })
-      .sort({ createdAt: -1 })
-      .limit(5);
+    const recentInterviews = [...interviews].reverse().slice(0, 5);
 
     const averageTechnicalScore =
       totalInterviews > 0
@@ -138,10 +131,9 @@ exports.getDashboard = async (req, res) => {
       }
     }
 
-    res.json({
+    return res.json({
       success: true,
-      user,
-
+      user: req.user,
       analytics: {
         totalInterviews,
         averageScore,
@@ -159,9 +151,6 @@ exports.getDashboard = async (req, res) => {
       weeklyActivity,
     });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return next(err);
   }
 };

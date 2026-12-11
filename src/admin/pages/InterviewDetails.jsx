@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
 import {
   FaArrowLeft,
@@ -38,9 +38,10 @@ function InterviewDetails() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Admin Interview Details Error:", err.message);
-          setError("Failed to load interview details.");
+        if (!ignore && !err?.isAuthRedirect) {
+          setError(
+            getAdminErrorMessage(err, "Failed to load interview details.")
+          );
         }
       })
       .finally(() => {
@@ -120,7 +121,7 @@ function InterviewDetails() {
         {/* Header Card */}
         <Card style={{ marginBottom: "24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "20px" }}>
-            <div style={{ flex: 1, minWidth: "260px" }}>
+            <div style={{ flex: 1, minWidth: "min(260px, 100%)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" }}>
                 <h1 style={{ margin: 0, fontSize: "24px", color: "var(--text-primary)", fontWeight: "700" }}>
                   {interview.role} Mock Interview
@@ -332,6 +333,8 @@ function InterviewDetails() {
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "space-between",
+                          flexWrap: "wrap",
+                          gap: "8px",
                           padding: "6px 10px",
                           background: "rgba(255, 255, 255, 0.02)",
                           borderRadius: "var(--radius-sm)",

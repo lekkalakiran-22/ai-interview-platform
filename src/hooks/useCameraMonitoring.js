@@ -44,8 +44,8 @@ export function useCameraMonitoring() {
         streamRef.current.getTracks().forEach((track) => {
           track.stop();
         });
-      } catch (e) {
-        console.warn("Track stop notice:", e.message);
+      } catch {
+        // Ignore non-fatal MediaStreamTrack stop errors during cleanup
       }
       streamRef.current = null;
     }
@@ -113,7 +113,6 @@ export function useCameraMonitoring() {
       logEvent("CAMERA_ENABLED", "Camera feed initialized");
       return true;
     } catch (err) {
-      console.warn("Camera request error:", err.name, err.message);
       stopCamera();
 
       if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
@@ -215,8 +214,8 @@ export function useCameraMonitoring() {
           setFaceStatus("ONE_FACE");
           logEvent("FACE_DETECTED", "Candidate face detected and centered");
         }
-      } catch (err) {
-        console.warn("Detection tick notice:", err.message);
+      } catch {
+        // Keep interview session unaffected if a frame detection tick fails
       }
     }, 600);
 

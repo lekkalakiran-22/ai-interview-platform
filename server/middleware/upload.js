@@ -1,6 +1,11 @@
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const {
+  PROFILE_IMAGE_RULES,
+  generateSafeFilename,
+  validateFileFilter,
+} = require("../utils/fileValidation");
 
 const uploadDir = path.join(__dirname, "../uploads/profile");
 if (!fs.existsSync(uploadDir)) {
@@ -13,11 +18,7 @@ const storage = multer.diskStorage({
   },
 
   filename(req, file, cb) {
-    cb(
-      null,
-      Date.now() +
-        path.extname(file.originalname)
-    );
+    cb(null, generateSafeFilename(file.originalname, PROFILE_IMAGE_RULES, ".jpg"));
   },
 });
 
@@ -25,22 +26,20 @@ const upload = multer({
   storage,
 
   limits: {
-    fileSize: 2 * 1024 * 1024,
+    fileSize: 2 * 1024 * 1024, // 2MB max
   },
 
   fileFilter(req, file, cb) {
-    const types = /jpg|jpeg|png/;
-
-    const ext = types.test(
-      path.extname(file.originalname).toLowerCase()
+    const result = validateFileFilter(
+      file,
+      PROFILE_IMAGE_RULES,
+      "Only JPG, JPEG, and PNG image files are allowed."
     );
 
-    const mime = types.test(file.mimetype);
-
-    if (ext && mime) {
+    if (result.valid) {
       cb(null, true);
     } else {
-      cb(new Error("Only images allowed"));
+      cb(result.error);
     }
   },
 });

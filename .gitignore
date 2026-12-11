@@ -29,5 +29,4 @@ dist-ssr
 *.sw?
 
 # Uploads
-server/uploads/*
-!server/uploads/.gitkeep
+server/uploads/

@@ -1,5 +1,6 @@
-import { useEffect, useState, useRef } from "react";
-import API, { SERVER_URL } from "../api/axios";
+import { useEffect, useState, useRef, useCallback } from "react";
+import API, { SERVER_URL, getApiErrorMessage } from "../api/axios";
+import { useAuth } from "../context/useAuth";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import toast, { Toaster } from "react-hot-toast";
@@ -24,61 +25,86 @@ import {
 
 function Profile() {
   const [profile, setProfile] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
   const [image, setImage] = useState(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef();
   const navigate = useNavigate();
+  const { updateUser, logout: authLogout } = useAuth();
 
-  useEffect(() => {
+  const fetchProfileData = useCallback(() => {
     let ignore = false;
 
     API.get("/dashboard")
       .then((res) => {
         if (!ignore && res.data) {
+          setLoadError("");
           setProfile(res.data);
           setName(res.data.user?.name || "");
+          if (res.data.user) {
+            updateUser(res.data.user);
+          }
         }
       })
       .catch((err) => {
-        console.error("Profile Load Error:", err.message);
+        if (!ignore) {
+          setLoadError(
+            getApiErrorMessage(err, "Unable to load profile data.")
+          );
+        }
       });
 
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [updateUser]);
+
+  const handleRetryProfile = () => {
+    setLoadError("");
+    fetchProfileData();
+  };
+
+  useEffect(() => {
+    return fetchProfileData();
+  }, [fetchProfileData]);
 
   const saveProfile = async () => {
+    if (saving) return;
+
     if (!name.trim()) {
       toast.error("Name cannot be empty");
       return;
     }
 
     try {
+      setSaving(true);
       const res = await API.put("/profile", {
         name: name.trim(),
       });
 
       const updatedUser = res.data.user;
 
-      setProfile({
-        ...profile,
+      setProfile((prev) => ({
+        ...prev,
         user: updatedUser,
-      });
+      }));
 
       setEditing(false);
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      window.dispatchEvent(new Event("userUpdated"));
+      updateUser(updatedUser);
       toast.success("Profile updated successfully!");
     } catch (err) {
-      console.error(err);
-      toast.error("Failed to update profile.");
+      toast.error(getApiErrorMessage(err, "Failed to update profile."));
+    } finally {
+      setSaving(false);
     }
   };
 
   const uploadImage = async () => {
+    if (uploading) return;
+
     if (!image) {
       toast.error("Please select an image first.");
       return;
@@ -89,40 +115,61 @@ function Profile() {
       const formData = new FormData();
       formData.append("image", image);
 
-      const res = await API.post("/profile/upload", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      const res = await API.post(
+        "/profile/upload",
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+          skipWakeupNotice: true,
+        }
+      );
 
       const updatedUser = res.data.user || {
         ...profile.user,
         profileImage: res.data.image,
       };
 
-      setProfile({
-        ...profile,
+      setProfile((prev) => ({
+        ...prev,
         user: updatedUser,
-      });
+      }));
 
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      window.dispatchEvent(new Event("userUpdated"));
+      updateUser(updatedUser);
 
       setImage(null);
       toast.success("Profile picture updated!");
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || "Image upload failed.");
+      toast.error(getApiErrorMessage(err, "Image upload failed."));
     } finally {
       setUploading(false);
     }
   };
 
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/");
+    authLogout();
+    navigate("/", { replace: true });
   };
+
+  if (loadError && !profile) {
+    return (
+      <>
+        <Navbar />
+        <Toaster position="top-right" />
+        <div className="profile-container-modern">
+          <div className="profile-card-modern" style={{ textAlign: "center", padding: "48px 24px" }}>
+            <p style={{ color: "var(--danger)", marginBottom: "16px", fontSize: "15px" }}>
+              {loadError}
+            </p>
+            <Button variant="primary" onClick={handleRetryProfile}>
+              Retry
+            </Button>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   if (!profile) {
     return (
@@ -226,14 +273,15 @@ function Profile() {
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
+                      disabled={saving}
                       className="ui-input"
                       style={{ padding: "6px 12px", fontSize: "16px", fontWeight: "600", width: "240px" }}
                       autoFocus
                     />
-                    <Button variant="success" size="sm" icon={FaCheck} onClick={saveProfile}>
+                    <Button variant="success" size="sm" icon={FaCheck} loading={saving} onClick={saveProfile}>
                       Save
                     </Button>
-                    <Button variant="ghost" size="sm" icon={FaTimes} onClick={() => { setEditing(false); setName(user.name); }}>
+                    <Button variant="ghost" size="sm" icon={FaTimes} disabled={saving} onClick={() => { setEditing(false); setName(user.name); }}>
                       Cancel
                     </Button>
                   </div>

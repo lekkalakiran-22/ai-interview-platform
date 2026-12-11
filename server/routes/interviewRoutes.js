@@ -2,6 +2,12 @@ const express = require("express");
 const router = express.Router();
 
 const protect = require("../middleware/authMiddleware");
+const { aiLimiter } = require("../middleware/rateLimiter");
+const {
+  validateStartInterview,
+  validateSaveInterview,
+  validateObjectIdParam,
+} = require("../middleware/validators");
 
 const {
   startInterview,
@@ -11,14 +17,14 @@ const {
   deleteInterview,
 } = require("../controllers/interviewController");
 
-router.post("/start", protect, startInterview);
+router.post("/start", protect, aiLimiter, validateStartInterview, startInterview);
 
-router.post("/save", protect, saveInterview);
+router.post("/save", protect, validateSaveInterview, saveInterview);
 
 router.get("/", protect, getUserInterviews);
 
-router.get("/:id", protect, getInterview);
+router.get("/:id", protect, validateObjectIdParam("id"), getInterview);
 
-router.delete("/:id", protect, deleteInterview);
+router.delete("/:id", protect, validateObjectIdParam("id"), deleteInterview);
 
 module.exports = router;

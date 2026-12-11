@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
 import toast, { Toaster } from "react-hot-toast";
 import { FaUser, FaEnvelope, FaLock, FaKey, FaShieldAlt, FaSave } from "react-icons/fa";
@@ -34,8 +34,10 @@ function AdminProfile() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Admin Profile Fetch Error:", err.message);
+        if (!ignore && !err?.isAuthRedirect) {
+          toast.error(
+            getAdminErrorMessage(err, "Failed to load administrator profile.")
+          );
         }
       });
 
@@ -46,6 +48,7 @@ function AdminProfile() {
 
   const updateProfile = async (e) => {
     e.preventDefault();
+    if (savingProfile) return;
     setSavingProfile(true);
     try {
       await AdminAPI.put("/admin/profile", profile);
@@ -53,7 +56,9 @@ function AdminProfile() {
       const currentAdmin = JSON.parse(localStorage.getItem("admin") || "{}");
       localStorage.setItem("admin", JSON.stringify({ ...currentAdmin, ...profile }));
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update profile");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to update profile"));
+      }
     } finally {
       setSavingProfile(false);
     }
@@ -61,6 +66,7 @@ function AdminProfile() {
 
   const changePassword = async (e) => {
     e.preventDefault();
+    if (savingPassword) return;
     if (!passwords.currentPassword || !passwords.newPassword) {
       toast.error("Please fill in both password fields");
       return;
@@ -74,7 +80,9 @@ function AdminProfile() {
         newPassword: "",
       });
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update password");
+      if (!err?.isAuthRedirect) {
+        toast.error(getAdminErrorMessage(err, "Failed to update password"));
+      }
     } finally {
       setSavingPassword(false);
     }

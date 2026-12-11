@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useInterview } from "../context/useInterview";
-import API from "../api/axios";
+import API, { getApiErrorMessage } from "../api/axios";
 import toast, { Toaster } from "react-hot-toast";
 import Navbar from "../components/Navbar";
 import Badge from "../components/ui/Badge";
@@ -14,6 +14,7 @@ import {
   FaArrowLeft,
   FaArrowRight,
   FaCheck,
+  FaCheckCircle,
   FaTerminal,
   FaBrain,
   FaLightbulb,
@@ -24,6 +25,7 @@ import {
 
 function InterviewSession() {
   const {
+    interviewId,
     questions,
     setAnswers,
     setResult,
@@ -35,6 +37,9 @@ function InterviewSession() {
 
   const [current, setCurrent] = useState(0);
   const [localAnswers, setLocalAnswers] = useState([]);
+  const [questionEvaluations, setQuestionEvaluations] = useState({});
+  const [evaluatingIndex, setEvaluatingIndex] = useState(null);
+  const [practiceError, setPracticeError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPermissionModal, setShowPermissionModal] = useState(true);
 
@@ -84,6 +89,7 @@ function InterviewSession() {
   }
 
   const handleAnswer = (e) => {
+    if (practiceError) setPracticeError("");
     const temp = [...localAnswers];
     temp[current] = {
       question: questions[current].question,
@@ -94,13 +100,73 @@ function InterviewSession() {
 
   const nextQuestion = () => {
     if (current < questions.length - 1) {
+      setPracticeError("");
       setCurrent(current + 1);
     }
   };
 
   const previousQuestion = () => {
     if (current > 0) {
+      setPracticeError("");
       setCurrent(current - 1);
+    }
+  };
+
+  const submitPracticeAnswer = async () => {
+    if (evaluatingIndex !== null || isSubmitting) return;
+
+    const answerText = localAnswers[current]?.answer?.trim() || "";
+    if (answerText.length < 2) {
+      const msg = "Please write an answer before submitting for evaluation.";
+      setPracticeError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    try {
+      setEvaluatingIndex(current);
+      setPracticeError("");
+
+      const res = await API.post(
+        "/evaluation/answer",
+        {
+          interviewId: interviewId || undefined,
+          questionIndex: current,
+          question: questions[current].question,
+          answer: answerText,
+          role: role || "Software Engineer",
+          technology: role || "Software Engineer",
+          difficulty: difficulty || "Medium",
+        },
+        { skipWakeupNotice: true }
+      );
+
+      const evaluation = res.data?.evaluation;
+      if (
+        !res.data?.success ||
+        !evaluation ||
+        typeof evaluation.score !== "number" ||
+        !Array.isArray(evaluation.strengths) ||
+        !Array.isArray(evaluation.improvements) ||
+        typeof evaluation.overallFeedback !== "string"
+      ) {
+        throw new Error("Invalid evaluation payload received from server.");
+      }
+
+      setQuestionEvaluations((prev) => ({
+        ...prev,
+        [current]: evaluation,
+      }));
+      toast.success(`Answer evaluated: ${evaluation.score}/10`);
+    } catch (err) {
+      const msg = getApiErrorMessage(
+        err,
+        "Unable to evaluate this answer right now. Please try again."
+      );
+      setPracticeError(msg);
+      toast.error(msg);
+    } finally {
+      setEvaluatingIndex(null);
     }
   };
 
@@ -122,12 +188,18 @@ function InterviewSession() {
       const monitoringData = getMonitoringSummary();
       stopCamera();
 
-      const res = await API.post("/evaluation", {
-        role,
-        difficulty,
-        answers: localAnswers,
-        monitoring: monitoringData,
-      });
+      const res = await API.post(
+        "/evaluation",
+        {
+          interviewId: interviewId || undefined,
+          role,
+          technology: role,
+          difficulty,
+          answers: localAnswers,
+          monitoring: monitoringData,
+        },
+        { skipWakeupNotice: true }
+      );
 
       if (res.data && res.data.overallScore !== undefined) {
         setResult(res.data);
@@ -137,9 +209,8 @@ function InterviewSession() {
         toast.error("Invalid evaluation response. Please try again.");
       }
     } catch (err) {
-      console.error("Evaluation Error:", err.message);
       toast.error(
-        err.response?.data?.message || "Failed to evaluate interview. Please try again."
+        getApiErrorMessage(err, "Failed to evaluate interview. Please try again.")
       );
     } finally {
       setIsSubmitting(false);
@@ -147,6 +218,7 @@ function InterviewSession() {
   };
 
   const currentAnswer = localAnswers[current]?.answer || "";
+  const currentEvaluation = questionEvaluations[current] || null;
   const wordCount = currentAnswer.trim() ? currentAnswer.trim().split(/\s+/).length : 0;
   const charCount = currentAnswer.length;
   const progressPercent = Math.round(((current + 1) / questions.length) * 100);
@@ -314,7 +386,10 @@ function InterviewSession() {
                     key={idx}
                     type="button"
                     className={`question-pill ${isActive ? "active" : ""} ${isAnswered ? "answered" : ""}`}
-                    onClick={() => setCurrent(idx)}
+                    onClick={() => {
+                      setPracticeError("");
+                      setCurrent(idx);
+                    }}
                     title={`Question ${idx + 1}: ${isAnswered ? "Answered" : "Pending"}`}
                   >
                     {idx + 1}
@@ -381,7 +456,7 @@ function InterviewSession() {
                 placeholder="Type your comprehensive technical response here... Write your explanation, algorithmic approach, and code architecture."
                 value={currentAnswer}
                 onChange={handleAnswer}
-                disabled={isSubmitting}
+                disabled={isSubmitting || evaluatingIndex === current}
                 className="session-textarea-modern"
               />
 
@@ -393,40 +468,176 @@ function InterviewSession() {
                 </span>
               </div>
 
-              {/* Navigation Controls */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "28px" }}>
+              {practiceError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: "14px",
+                    padding: "10px 14px",
+                    borderRadius: "var(--radius-md)",
+                    background: "var(--danger-bg)",
+                    border: "1px solid var(--danger-border)",
+                    color: "#fca5a5",
+                    fontSize: "13px",
+                    lineHeight: 1.4,
+                  }}
+                >
+                  {practiceError}
+                </div>
+              )}
+
+              {/* Navigation & Practice Controls */}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "10px",
+                  marginTop: "24px",
+                }}
+              >
                 <Button
                   variant="outline"
                   size="md"
                   icon={FaArrowLeft}
                   onClick={previousQuestion}
-                  disabled={current === 0 || isSubmitting}
+                  disabled={current === 0 || isSubmitting || evaluatingIndex !== null}
                 >
                   Previous
                 </Button>
 
-                {current === questions.length - 1 ? (
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                   <Button
-                    variant="success"
+                    variant="secondary"
                     size="md"
-                    iconRight={FaCheck}
-                    loading={isSubmitting}
-                    onClick={submitInterview}
+                    icon={FaBrain}
+                    loading={evaluatingIndex === current}
+                    disabled={isSubmitting || (evaluatingIndex !== null && evaluatingIndex !== current)}
+                    onClick={submitPracticeAnswer}
                   >
-                    Submit Interview
+                    {evaluatingIndex === current
+                      ? "Evaluating..."
+                      : currentEvaluation
+                      ? "Re-evaluate Answer"
+                      : "Evaluate Answer"}
                   </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    size="md"
-                    iconRight={FaArrowRight}
-                    disabled={isSubmitting}
-                    onClick={nextQuestion}
-                  >
-                    Next Question
-                  </Button>
-                )}
+
+                  {current === questions.length - 1 ? (
+                    <Button
+                      variant="success"
+                      size="md"
+                      iconRight={FaCheck}
+                      loading={isSubmitting}
+                      disabled={evaluatingIndex !== null}
+                      onClick={submitInterview}
+                    >
+                      Submit Interview
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="md"
+                      iconRight={FaArrowRight}
+                      disabled={isSubmitting || evaluatingIndex !== null}
+                      onClick={nextQuestion}
+                    >
+                      Next Question
+                    </Button>
+                  )}
+                </div>
               </div>
+
+              {/* Per-Question AI Practice Feedback Panel */}
+              {currentEvaluation && (
+                <div
+                  className="animate-fade-in"
+                  style={{
+                    marginTop: "24px",
+                    padding: "20px",
+                    borderRadius: "var(--radius-lg)",
+                    background: "rgba(15, 23, 42, 0.85)",
+                    border: "1px solid rgba(99, 102, 241, 0.3)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "14px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <FaBrain style={{ color: "#818cf8" }} />
+                      <h3 style={{ fontSize: "15px", fontWeight: "700", color: "var(--text-primary)", margin: 0 }}>
+                        AI Answer Evaluation
+                      </h3>
+                    </div>
+                    <Badge
+                      variant={
+                        currentEvaluation.score >= 7.5
+                          ? "success"
+                          : currentEvaluation.score >= 5
+                          ? "warning"
+                          : "danger"
+                      }
+                      size="md"
+                    >
+                      Score: {currentEvaluation.score} / 10
+                    </Badge>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+                    <div
+                      style={{
+                        background: "rgba(16, 185, 129, 0.06)",
+                        border: "1px solid rgba(16, 185, 129, 0.2)",
+                        borderRadius: "var(--radius-md)",
+                        padding: "12px",
+                      }}
+                    >
+                      <div style={{ fontSize: "12px", fontWeight: "700", color: "#34d399", marginBottom: "8px", display: "flex", alignItems: "center", gap: "6px" }}>
+                        <FaCheckCircle /> Strengths
+                      </div>
+                      <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                        {currentEvaluation.strengths.map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div
+                      style={{
+                        background: "rgba(245, 158, 11, 0.06)",
+                        border: "1px solid rgba(245, 158, 11, 0.2)",
+                        borderRadius: "var(--radius-md)",
+                        padding: "12px",
+                      }}
+                    >
+                      <div style={{ fontSize: "12px", fontWeight: "700", color: "#fbbf24", marginBottom: "8px", display: "flex", alignItems: "center", gap: "6px" }}>
+                        <FaArrowRight /> Improvements
+                      </div>
+                      <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                        {currentEvaluation.improvements.map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      background: "rgba(255, 255, 255, 0.02)",
+                      border: "1px solid var(--border-subtle)",
+                      borderRadius: "var(--radius-md)",
+                      padding: "12px 14px",
+                      fontSize: "13px",
+                      color: "var(--text-secondary)",
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <strong style={{ color: "#a5b4fc" }}>Overall Feedback: </strong>
+                    {currentEvaluation.overallFeedback}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Live Camera Monitoring Cockpit Column */}

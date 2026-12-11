@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
+import toast, { Toaster } from "react-hot-toast";
 import {
   FaUsers,
   FaUserSlash,
@@ -54,8 +55,10 @@ function AdminDashboard() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Admin Dashboard Fetch Error:", err.message);
+        if (!ignore && !err?.isAuthRedirect) {
+          toast.error(
+            getAdminErrorMessage(err, "Failed to load admin dashboard metrics.")
+          );
         }
       })
       .finally(() => {
@@ -71,6 +74,7 @@ function AdminDashboard() {
 
   return (
     <AdminLayout>
+      <Toaster position="top-right" />
       <div className="admin-hero">
         <div className="hero-left">
           <span className="hero-badge">

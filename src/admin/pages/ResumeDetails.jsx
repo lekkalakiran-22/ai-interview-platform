@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
 import {
   FaArrowLeft,
@@ -36,9 +36,8 @@ function ResumeDetails() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Fetch Resume Error:", err.message);
-          setError("Failed to load resume details");
+        if (!ignore && !err?.isAuthRedirect) {
+          setError(getAdminErrorMessage(err, "Failed to load resume details"));
         }
       })
       .finally(() => {
@@ -62,7 +61,7 @@ function ResumeDetails() {
             <Skeleton width="60%" height="16px" style={{ marginBottom: "16px" }} />
             <Skeleton width="100%" height="60px" />
           </Card>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: "20px" }}>
             <Card><Skeleton width="100%" height="140px" /></Card>
             <Card><Skeleton width="100%" height="140px" /></Card>
           </div>
@@ -179,7 +178,7 @@ function ResumeDetails() {
         </Card>
 
         {/* Skills Section */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px", marginBottom: "24px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: "20px", marginBottom: "24px" }}>
           <Card>
             <h3 style={{ margin: "0 0 14px", color: "#34d399", fontSize: "16px", display: "flex", alignItems: "center", gap: "8px", fontWeight: "600" }}>
               <FaCheckCircle /> Detected Technical Skills ({resume.technicalSkills?.length || 0})
@@ -216,7 +215,7 @@ function ResumeDetails() {
         </div>
 
         {/* Strengths & Weaknesses */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px", marginBottom: "24px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: "20px", marginBottom: "24px" }}>
           <Card>
             <h3 style={{ margin: "0 0 14px", color: "#60a5fa", fontSize: "16px", display: "flex", alignItems: "center", gap: "8px", fontWeight: "600" }}>
               <FaAward /> Profile Strengths
@@ -263,7 +262,7 @@ function ResumeDetails() {
         )}
 
         {/* Career Recommendations Grid */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: "20px" }}>
           {resume.recommendedRoles && resume.recommendedRoles.length > 0 && (
             <Card>
               <h3 style={{ margin: "0 0 14px", color: "#c084fc", fontSize: "15px", display: "flex", alignItems: "center", gap: "8px", fontWeight: "600" }}>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { InterviewContext } from "./useInterview";
 
 export function InterviewProvider({ children }) {
+  const [interviewId, setInterviewId] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [result, setResult] = useState(null);
@@ -11,6 +12,8 @@ export function InterviewProvider({ children }) {
   return (
     <InterviewContext.Provider
       value={{
+        interviewId,
+        setInterviewId,
         questions,
         setQuestions,
         answers,

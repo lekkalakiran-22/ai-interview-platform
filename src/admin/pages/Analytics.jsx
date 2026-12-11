@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import AdminAPI from "../../api/adminAxios";
+import AdminAPI, { getAdminErrorMessage } from "../../api/adminAxios";
 import AdminLayout from "../components/AdminLayout";
+import toast, { Toaster } from "react-hot-toast";
 import {
   FaUsers,
   FaUserSlash,
@@ -45,8 +46,10 @@ function Analytics() {
         }
       })
       .catch((err) => {
-        if (!ignore) {
-          console.error("Fetch Analytics Error:", err.message);
+        if (!ignore && !err?.isAuthRedirect) {
+          toast.error(
+            getAdminErrorMessage(err, "Failed to load platform analytics.")
+          );
         }
       })
       .finally(() => {
@@ -65,6 +68,7 @@ function Analytics() {
 
   return (
     <AdminLayout>
+      <Toaster position="top-right" />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", marginBottom: "24px" }}>
         <div>
           <h1 className="dashboard-title" style={{ marginBottom: "4px" }}>Platform Telemetry & Analytics</h1>
@@ -163,7 +167,7 @@ function Analytics() {
           <DashboardChart data={chartData} />
 
           {/* Performance Calibration Summary Card */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px", marginTop: "24px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: "20px", marginTop: "24px" }}>
             <Card>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
                 <h3 style={{ margin: 0, fontSize: "16px", color: "var(--text-primary)", fontWeight: "600" }}>

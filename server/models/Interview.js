@@ -13,6 +13,11 @@ const interviewSchema = new mongoose.Schema(
       required: true,
     },
 
+    technology: {
+      type: String,
+      default: "",
+    },
+
     difficulty: {
       type: String,
       default: "Medium",
@@ -21,6 +26,11 @@ const interviewSchema = new mongoose.Schema(
     overallScore: {
       type: Number,
       default: 0,
+    },
+
+    averagePracticeScore: {
+      type: Number,
+      default: null,
     },
 
     technicalScore: {
@@ -39,6 +49,9 @@ const interviewSchema = new mongoose.Schema(
         answer: String,
         feedback: String,
         score: Number,
+        strengths: [{ type: String }],
+        improvements: [{ type: String }],
+        evaluatedAt: Date,
       },
     ],
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import API from "../api/axios";
+import API, { getApiErrorMessage } from "../api/axios";
 import { useInterview } from "../context/useInterview";
 import Navbar from "../components/Navbar";
 import toast, { Toaster } from "react-hot-toast";
@@ -113,15 +113,16 @@ const DIFFICULTIES = [
 ];
 
 const QUESTION_COUNTS = [
-  { count: 3, time: "8 mins" },
   { count: 5, time: "15 mins", recommended: true },
   { count: 10, time: "30 mins" },
   { count: 15, time: "45 mins" },
+  { count: 20, time: "60 mins" },
 ];
 
 function Interview() {
   const [questionCount, setQuestionCount] = useState(5);
   const [loading, setLoading] = useState(false);
+  const [generationError, setGenerationError] = useState("");
 
   const {
     role,
@@ -129,40 +130,61 @@ function Interview() {
     difficulty,
     setDifficulty,
     setQuestions,
+    setInterviewId,
   } = useInterview();
 
   const navigate = useNavigate();
 
   // Set default role if empty
   const activeRole = role || "MERN";
+  const activeDifficulty = difficulty || "Medium";
 
   const startInterview = async () => {
+    if (loading) return;
+
     if (!activeRole || !activeRole.trim()) {
-      toast.error("Please select an interview role.");
+      const msg = "Please select an interview role.";
+      setGenerationError(msg);
+      toast.error(msg);
       return;
     }
 
     try {
       setLoading(true);
+      setGenerationError("");
 
-      const res = await API.post("/interview/start", {
-        role: activeRole.trim(),
-        difficulty: difficulty || "Medium",
-        questions: questionCount,
-      });
+      const res = await API.post(
+        "/interview/start",
+        {
+          role: activeRole.trim(),
+          technology: activeRole.trim(),
+          difficulty: activeDifficulty,
+          questions: questionCount,
+        },
+        { skipWakeupNotice: true }
+      );
 
-      if (res.data.success && Array.isArray(res.data.questions) && res.data.questions.length > 0) {
+      if (
+        res.data?.success &&
+        Array.isArray(res.data.questions) &&
+        res.data.questions.length === questionCount
+      ) {
+        setInterviewId(res.data.interviewId || null);
         setQuestions(res.data.questions);
-        toast.success("Questions generated! Starting session...");
+        toast.success(`Generated ${res.data.questions.length} ${activeDifficulty} questions!`);
         navigate("/interview-session");
       } else {
-        toast.error("Unable to generate interview questions. Please try again.");
+        const msg = `Unable to generate all ${questionCount} interview questions. Please try again.`;
+        setGenerationError(msg);
+        toast.error(msg);
       }
     } catch (err) {
-      console.error("Start Interview Error:", err.message);
-      toast.error(
-        err.response?.data?.message || "Failed to start interview. Please try again."
+      const msg = getApiErrorMessage(
+        err,
+        "Failed to generate interview questions. Please try again."
       );
+      setGenerationError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -200,10 +222,19 @@ function Interview() {
               <div
                 key={r.id}
                 className={`role-card-item ${isSelected ? "selected" : ""}`}
-                onClick={() => setRole(r.id)}
+                onClick={() => {
+                  if (loading) return;
+                  setGenerationError("");
+                  setRole(r.id);
+                }}
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => e.key === "Enter" && setRole(r.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !loading) {
+                    setGenerationError("");
+                    setRole(r.id);
+                  }
+                }}
               >
                 <div
                   className="role-card-icon"
@@ -249,10 +280,19 @@ function Interview() {
               <div
                 key={d.id}
                 className={`difficulty-card-item ${isSelected ? "selected" : ""}`}
-                onClick={() => setDifficulty(d.id)}
+                onClick={() => {
+                  if (loading) return;
+                  setGenerationError("");
+                  setDifficulty(d.id);
+                }}
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => e.key === "Enter" && setDifficulty(d.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !loading) {
+                    setGenerationError("");
+                    setDifficulty(d.id);
+                  }
+                }}
                 style={{
                   borderColor: isSelected ? d.accent : "var(--border-subtle)",
                 }}
@@ -299,7 +339,10 @@ function Interview() {
                 key={q.count}
                 type="button"
                 className={`count-pill-btn ${isSelected ? "selected" : ""}`}
-                onClick={() => setQuestionCount(q.count)}
+                onClick={() => {
+                  setGenerationError("");
+                  setQuestionCount(q.count);
+                }}
                 disabled={loading}
               >
                 <span>{q.count} Questions</span>
@@ -323,6 +366,58 @@ function Interview() {
           })}
         </div>
 
+        {loading && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              marginBottom: "16px",
+              padding: "12px 16px",
+              borderRadius: "var(--radius-lg)",
+              background: "rgba(99, 102, 241, 0.1)",
+              border: "1px solid rgba(99, 102, 241, 0.3)",
+              color: "#c7d2fe",
+              fontSize: "13px",
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+            }}
+          >
+            <span
+              style={{
+                width: "14px",
+                height: "14px",
+                border: "2px solid rgba(99, 102, 241, 0.3)",
+                borderTopColor: "var(--primary)",
+                borderRadius: "50%",
+                animation: "spin 0.8s linear infinite",
+                flexShrink: 0,
+              }}
+            />
+            <span>
+              Generating {questionCount} {activeDifficulty} interview questions for {activeRole}...
+            </span>
+          </div>
+        )}
+
+        {generationError && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: "16px",
+              padding: "12px 16px",
+              borderRadius: "var(--radius-lg)",
+              background: "var(--danger-bg)",
+              border: "1px solid var(--danger-border)",
+              color: "#fca5a5",
+              fontSize: "13px",
+              lineHeight: 1.5,
+            }}
+          >
+            {generationError}
+          </div>
+        )}
+
         {/* Setup Summary Action Bar */}
         <div className="setup-summary-bar">
           <div>
@@ -330,7 +425,7 @@ function Interview() {
               Session Configuration
             </div>
             <div style={{ fontSize: "16px", fontWeight: "700", color: "var(--text-primary)" }}>
-              {activeRole} • {difficulty || "Medium"} • {questionCount} Questions (~{selectedCountObj.time})
+              {activeRole} • {activeDifficulty} • {questionCount} Questions (~{selectedCountObj.time})
             </div>
           </div>
 

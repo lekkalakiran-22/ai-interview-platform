@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import API, { SERVER_URL } from "../api/axios";
+import { SERVER_URL } from "../api/axios";
+import { useAuth } from "../context/useAuth";
 import {
   FaBrain,
   FaChartLine,
@@ -17,30 +18,14 @@ import {
 function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, logout: authLogout } = useAuth();
 
-  const [user, setUser] = useState(null);
   const [open, setOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
 
   const menuRef = useRef();
 
   useEffect(() => {
-    let isMounted = true;
-
-    const fetchUser = () => {
-      API.get("/dashboard")
-        .then((res) => {
-          if (isMounted && res.data?.user) {
-            setUser(res.data.user);
-          }
-        })
-        .catch((err) => {
-          console.error("Navbar User Load Error:", err.message);
-        });
-    };
-
-    fetchUser();
-
     const close = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setOpen(false);
@@ -60,21 +45,14 @@ function Navbar() {
       }
     };
 
-    const handleUserUpdated = () => {
-      fetchUser();
-    };
-
     document.addEventListener("click", close);
     window.addEventListener("resize", handleResize);
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("userUpdated", handleUserUpdated);
 
     return () => {
-      isMounted = false;
       document.removeEventListener("click", close);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("userUpdated", handleUserUpdated);
     };
   }, []);
 
@@ -91,9 +69,8 @@ function Navbar() {
   }, [mobileMenu]);
 
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/");
+    authLogout();
+    navigate("/", { replace: true });
   };
 
   const handleNav = (path) => {
